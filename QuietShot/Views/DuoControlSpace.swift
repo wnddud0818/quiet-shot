@@ -33,9 +33,12 @@ struct DuoControlSpace {
         return delta
     }
 
-    init(sceneSize: CGSize, safeBounds: CGRect, sceneDegrees: Double, posture: Posture,
+    init(sceneSize: CGSize, safeBounds: CGRect, sceneDegrees: Double, posture requested: Posture,
          sceneFold: CGRect?, previous: Anchor?) {
         self.sceneSize = sceneSize
+        // 활성 접는 선이 이 창을 나누지 않으면(안쪽 화면 Split View 등) 펼친 상태와 같은 규칙으로 배치해
+        // 접거나 펼 때 조작부가 움직이지 않게 한다.
+        let posture: Posture = requested == .folded && sceneFold == nil ? .open : requested
         let retained = previous?.posture == posture ? previous : nil
         // 탁상·책 모드는 반접힘에 진입한 방향을 기준으로 미리보기 쪽을 선택한다.
         let reference = retained?.referenceDegrees ?? (posture == .folded ? sceneDegrees : 0)

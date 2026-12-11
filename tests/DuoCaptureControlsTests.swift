@@ -23,6 +23,7 @@ enum DuoCaptureControlsTests {
             for entry in [0.0, 90, -90, 180] {
                 checkTurns(size: inner, closed: false, fold: hinge, entry: entry)
             }
+            checkFoldOutsideScene()
             print("Duo capture control placement checks passed")
         }
     }
@@ -37,6 +38,45 @@ enum DuoCaptureControlsTests {
         case 180:
             return CGRect(x: screen.width - r.maxX, y: screen.height - r.maxY, width: r.width, height: r.height)
         default: return r
+        }
+    }
+
+    /// 안쪽 화면 Split View처럼 활성 접는 선이 이 창을 나누지 않으면(DuoRegions.foldFrame == nil)
+    /// 반접힘으로 바뀌어도 조작부는 펼친 상태와 같은 물리적 자리·글자 방향을 유지하고, 다시 펴도 움직이지 않는다.
+    @available(macOS 13.0, *)
+    static func checkFoldOutsideScene() {
+        let fixed = CGSize(width: 420, height: 680)
+        func space(_ degrees: Double, _ posture: DuoControlSpace.Posture,
+                   _ previous: DuoControlSpace.Anchor?) -> DuoControlSpace {
+            let bounds = sceneRect(CGRect(origin: .zero, size: fixed), screen: fixed, degrees: degrees)
+            let safe = CGRect(x: 4, y: 18, width: bounds.width - 12, height: bounds.height - 48)
+            return DuoControlSpace(sceneSize: bounds.size, safeBounds: safe, sceneDegrees: degrees,
+                                   posture: posture, sceneFold: nil, previous: previous)
+        }
+        func samePlacement(_ a: DuoControlSpace, _ b: DuoControlSpace) -> Bool {
+            a.sceneDegrees == b.sceneDegrees && a.fixedToScene == b.fixedToScene && a.size == b.size
+                && a.controls == b.controls && a.controlsBleed == b.controlsBleed
+                && a.viewfinder == b.viewfinder && a.split == b.split && a.sideRail == b.sideRail
+                && [0.0, 90, -90, 180].allSatisfy { a.labelDegrees(for: $0) == b.labelDegrees(for: $0) }
+        }
+        let portrait = space(0, .open, nil)
+        for degrees in [90.0, -90, 180] {
+            let open = space(degrees, .open, portrait.anchor)
+            let folded = space(degrees, .folded, open.anchor)
+            precondition(!folded.split, "Fold outside this scene must not split the controls")
+            precondition(samePlacement(folded, open),
+                         "Folding without a division in this scene moved Duo controls at \(degrees)° "
+                         + "(open sceneDegrees \(open.sceneDegrees), folded sceneDegrees \(folded.sceneDegrees))")
+            // 반접힘 상태로 기기를 더 돌려도 펼친 상태와 같은 규칙으로 따라간다.
+            for next in [0.0, 90, -90, 180] where next != degrees {
+                let turnedOpen = space(next, .open, open.anchor)
+                let turnedFolded = space(next, .folded, folded.anchor)
+                precondition(samePlacement(turnedFolded, turnedOpen),
+                             "Folded controls without a division diverged from open after turning \(degrees)° → \(next)°")
+            }
+            let reopened = space(degrees, .open, folded.anchor)
+            precondition(samePlacement(reopened, open),
+                         "Unfolding without a division in this scene moved Duo controls at \(degrees)°")
         }
     }
 
