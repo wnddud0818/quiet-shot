@@ -95,8 +95,7 @@ Swift + SwiftUI + AVFoundation으로 만든 **네이티브 iOS 무음 카메라 
 
 ## IPA 다운로드
 
-- 최신 빌드(서명 안 됨): **[QuietShot-unsigned.ipa](https://github.com/wnddud0818/quiet-shot/releases/latest/download/QuietShot-unsigned.ipa)**
-  (모든 빌드: [Releases](https://github.com/wnddud0818/quiet-shot/releases))
+- [최신 릴리즈](https://github.com/wnddud0818/quiet-shot/releases/latest)의 Assets에서 `.ipa` 파일을 받으세요. [이전 릴리즈](https://github.com/wnddud0818/quiet-shot/releases)도 받을 수 있습니다.
 - 서명되지 않은 IPA라 그대로는 설치되지 않습니다. PC/Mac에서 **Sideloadly** 또는 **AltStore**에 IPA를 넣고 본인 Apple ID로 서명해 설치하세요
   (무료 Apple ID는 7일마다 재설치, 유료 개발자 계정은 1년). iPhone에서 *설정 > 개인정보 보호 및 보안 > 개발자 모드*를 켜야 합니다.
 - IPA는 Mac에서 직접 빌드한 뒤 GitHub Releases에 업로드합니다. 기존 릴리즈와 Actions 실행 기록은 유지합니다.
@@ -111,17 +110,13 @@ Swift + SwiftUI + AVFoundation으로 만든 **네이티브 iOS 무음 카메라 
 3. iPhone을 연결하고 실행 (▶). 카메라는 **실기기에서만** 동작합니다(시뮬레이터 불가).
 4. 처음 실행 시 iPhone에서 *설정 > 개인정보 보호 및 보안 > 개발자 모드*가 필요할 수 있습니다.
 
-GitHub Actions(`.github/workflows/ios-build.yml`)는 수동 실행용으로 보존하며, 푸시와 PR에서는 자동 실행하지 않습니다.
+GitHub Actions의 **iOS Build**는 수동 실행 전용입니다. 기본 실행은 빌드 검증과 IPA 아티팩트 저장만 하며, GitHub Releases 게시는 `main`에서 `publish_release`를 켜고 실행할 때만 합니다. 로컬 릴리즈를 게시해도 이 워크플로는 실행되지 않습니다.
+
+앱 버전과 빌드 번호의 기준은 `QuietShot.xcodeproj/project.pbxproj`의 `MARKETING_VERSION`과 `CURRENT_PROJECT_VERSION`입니다. 기존 `build-N` 릴리즈의 `N`은 앱 빌드 번호가 아니라 Actions 실행 번호입니다.
 
 ### 로컬에서 IPA 빌드 및 릴리즈
 
-Xcode와 인증된 GitHub CLI(`gh`)가 있는 Mac에서, main의 변경을 커밋하고 푸시한 뒤 실행합니다.
-
-```bash
-bash scripts/release.sh v1.0.1
-```
-
-서명 없는 IPA를 로컬에서 빌드하고 해당 main 커밋으로 릴리즈를 생성합니다. 결과 파일은 `build/QuietShot-unsigned.ipa`입니다.
+[로컬 iOS 릴리즈 가이드](docs/LOCAL-IOS-RELEASE.md)에 따라 버전·빌드 번호를 정하고 Mac에서 서명 없는 IPA를 패키징한 뒤 별도로 게시합니다. 기존 `scripts/release.sh`는 이전 태그 방식의 호환용으로 유지합니다.
 
 ## 구조
 
