@@ -128,7 +128,7 @@ struct OuterDisplayPreview: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            Theme.midnight.ignoresSafeArea()
             // 세션에 미리보기 레이어를 더 붙이지 않고, 본 화면과 같은 프레임을 그대로 받아 그림
             // (후면 카메라는 찍히는 사람이 거울처럼 볼 수 있게 좌우 반전)
             if let source = camera.previewSource {
@@ -152,7 +152,7 @@ struct OuterDisplayPreview: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .background(Capsule().fill(camera.isRecording ? Color.red : Color.black.opacity(0.5)))
+                    .background(Capsule().fill(camera.isRecording ? Color.red : Theme.glass))
                     .padding(.bottom, 18)
             }
         }

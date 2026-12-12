@@ -130,6 +130,8 @@ struct SettingsView: View {
                 .font(.caption.monospaced())
                 .textSelection(.enabled)
             }
+            .scrollContentBackground(.hidden)
+            .background(Theme.midnight)
             .navigationTitle("설정")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

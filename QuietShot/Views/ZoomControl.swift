@@ -170,7 +170,7 @@ struct ZoomDial: View {
                 .rotationEffect(iconAngle)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 3)
-                .background(Capsule().fill(Color.black.opacity(0.65)))
+                .background(Capsule().fill(Theme.glass))
                 .fixedSize()
 
             ruler
@@ -181,7 +181,7 @@ struct ZoomDial: View {
                         startPoint: .leading, endPoint: .trailing
                     )
                 )
-                .background(Capsule().fill(Color.black.opacity(0.35)))
+                .background(Capsule().fill(Theme.midnight.opacity(0.74)))
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

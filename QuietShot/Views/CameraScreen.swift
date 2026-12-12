@@ -87,7 +87,7 @@ private struct CameraContent: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            Theme.midnight.ignoresSafeArea()
             switch camera.status {
             case .idle:
                 ProgressView().tint(.white)
@@ -311,14 +311,14 @@ private struct CameraContent: View {
                 )
                 .background(alignment: .bottom) {
                     if !columns {
-                        LinearGradient(colors: [.clear, .black.opacity(0.72)], startPoint: .top, endPoint: .bottom)
+                        LinearGradient(colors: [.clear, Theme.midnight.opacity(0.82)], startPoint: .top, endPoint: .bottom)
                             .frame(height: space.sideRail ? 96 + safeArea.bottom : 184 + safeArea.bottom)
                             .allowsHitTesting(false)
                     }
                 }
                 .background(alignment: .top) {
                     if layout.style == .overlay {
-                        LinearGradient(colors: [.black.opacity(0.5), .clear], startPoint: .top, endPoint: .bottom)
+                        LinearGradient(colors: [Theme.midnight.opacity(0.68), .clear], startPoint: .top, endPoint: .bottom)
                             .frame(height: 140 + safeArea.top).allowsHitTesting(false)
                     }
                 }
@@ -419,7 +419,7 @@ private struct CameraContent: View {
             CircleIconButton(
                 systemName: camera.torchOn ? "flashlight.on.fill" : "flashlight.off.fill",
                 size: duoClosed ? 44 : 40,
-                tint: camera.torchOn ? .black : .white,
+                tint: camera.torchOn ? Theme.midnight : .white,
                 background: camera.torchOn ? Theme.accent : Theme.chip
             ) {
                 Haptics.selection()
@@ -555,7 +555,7 @@ private struct CameraContent: View {
             if camera.isFocusLocked {
                 Text("AE/AF 잠금")
                     .font(.system(size: 12, weight: .bold, design: .rounded))
-                    .foregroundStyle(.black)
+                    .foregroundStyle(Theme.midnight)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
                     .background(Capsule().fill(Theme.accent))
@@ -645,7 +645,7 @@ private struct CameraContent: View {
                 .fixedSize()
                 .rotationEffect(iconAngle)
                 .frame(width: 46, height: 44)
-                .foregroundStyle(selected ? Color.black : .white)
+                .foregroundStyle(selected ? Theme.midnight : .white)
                 .background(Capsule().fill(selected ? Theme.accent : .clear))
         }
         .buttonStyle(.plain)
@@ -762,7 +762,7 @@ private struct CameraContent: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .background(Capsule().fill(Color.black.opacity(0.75)))
+                .background(Capsule().fill(Theme.glass))
                 .padding(.top, 64)
                 .padding(.horizontal, 24)
                 .transition(.opacity)

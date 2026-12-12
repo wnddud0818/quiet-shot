@@ -1,11 +1,12 @@
 import SwiftUI
 import UIKit
 
-/// QuietShot 고유 스타일 (기본 카메라의 노란색 대신 민트 포인트)
+/// QuietShot 고유 스타일 (심야 남보라와 달빛 노랑)
 enum Theme {
-    static let accent = Color(red: 0.38, green: 0.91, blue: 0.72)
-    static let chip = Color.white.opacity(0.14)
-    static let glass = Color.black.opacity(0.55)
+    static let accent = Color("AccentColor")
+    static let midnight = Color(red: 0.09, green: 0.08, blue: 0.19)
+    static let chip = Color(red: 0.24, green: 0.22, blue: 0.39).opacity(0.88)
+    static let glass = midnight.opacity(0.82)
 }
 
 /// 햅틱 (설정에서 켰을 때만. 조용한 곳에서 진동음이 들릴 수 있어 기본은 꺼짐)
@@ -134,6 +135,7 @@ struct PermissionView: View {
             }
             .buttonStyle(.borderedProminent)
             .tint(Theme.accent)
+            .foregroundStyle(Theme.midnight)
         }
         .padding(32)
         .foregroundStyle(.white)
