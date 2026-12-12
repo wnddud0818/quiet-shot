@@ -1,5 +1,6 @@
 import AVFoundation
 import AVKit
+import os
 import SwiftUI
 import UIKit
 
@@ -87,6 +88,8 @@ struct CameraWindowObserver: UIViewRepresentable {
     let onHardwareShutter: (HardwareShutterPhase) -> Void
     let onForwardFacingCamerasChange: ([String], Bool?) -> Void
     let onInterfaceOrientationChange: (UIInterfaceOrientation) -> Void
+    /// UIKit 창 크기 (SwiftUI 루트가 방향 보정으로 돌아가 있어도 실제 창 기준)
+    var onWindowSizeChange: (CGSize) -> Void = { _ in }
 
     func makeUIView(context: Context) -> ObserverView {
         let view = ObserverView()
@@ -113,6 +116,7 @@ struct CameraWindowObserver: UIViewRepresentable {
         }
         view.onForwardFacingCamerasChange = onForwardFacingCamerasChange
         view.onInterfaceOrientationChange = onInterfaceOrientationChange
+        view.onWindowSizeChange = onWindowSizeChange
     }
 
     final class ObserverView: UIView {
@@ -120,15 +124,37 @@ struct CameraWindowObserver: UIViewRepresentable {
         var onHardwareShutter: ((HardwareShutterPhase) -> Void)?
         var onForwardFacingCamerasChange: (([String], Bool?) -> Void)?
         var onInterfaceOrientationChange: ((UIInterfaceOrientation) -> Void)?
+        var onWindowSizeChange: ((CGSize) -> Void)?
         private var directionCoordinator: AnyObject?
         private var geometryObservation: NSKeyValueObservation?
         private var lastOrientation: UIInterfaceOrientation = .unknown
+        private var lastWindowSize: CGSize?
+
+        /// 창이 붙은 순간·창 크기가 바뀐 순간에 실제 UIWindow 크기를 알린다.
+        private func reportWindowSize() {
+            guard let size = window?.bounds.size, size.width > 0, size.height > 0, size != lastWindowSize else { return }
+            lastWindowSize = size
+            OrientationLog.event("window size=\(size) "
+                                 + "interface=\(window?.windowScene?.effectiveGeometry.interfaceOrientation.rawValue ?? 0)")
+            // 레이아웃 도중 SwiftUI 상태를 바꾸지 않도록 다음 런루프에서 알린다.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.lastWindowSize == size else { return }
+                self.onWindowSizeChange?(size)
+            }
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            reportWindowSize()
+        }
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
             geometryObservation?.invalidate()
             directionCoordinator = nil
             lastOrientation = .unknown
+            lastWindowSize = nil
+            reportWindowSize()
             guard let scene = window?.windowScene else { return }
             directionCoordinator = DuoSupport.makeDirectionCoordinator(view: self) { [weak self, weak scene] ids, outer in
                 guard let self, let scene, self.window?.windowScene === scene else { return }
@@ -138,6 +164,9 @@ struct CameraWindowObserver: UIViewRepresentable {
                 DispatchQueue.main.async {
                     guard let self, self.window?.windowScene === scene else { return }
                     let orientation = scene.effectiveGeometry.interfaceOrientation
+                    OrientationLog.event("effectiveGeometry interface=\(orientation.rawValue) "
+                                         + "window=\(String(describing: self.window?.bounds.size))")
+                    self.reportWindowSize()
                     guard orientation != .unknown, orientation != self.lastOrientation else { return }
                     self.lastOrientation = orientation
                     self.onInterfaceOrientationChange?(orientation)
@@ -147,11 +176,12 @@ struct CameraWindowObserver: UIViewRepresentable {
     }
 }
 
-/// 화면을 세로로 고정해도 iPhone Duo 안쪽 화면은 기기 방향을 따라 창을 돌린다.
-/// 이때 시스템 회전 애니메이션을 끄고 바뀐 방향을 같은 순간에 알려, 버튼을 기기에 고정하는
-/// 반대 회전(DuoControlPlacement)과 함께 화면이 돌아가는 모션 없이 바로 전환한다.
-/// 접거나 펼 때의 크기 변화(회전 없음)는 시스템 애니메이션을 그대로 둔다.
-struct RotationTransitionGuard: UIViewControllerRepresentable {
+/// 창 회전 전환을 관측해 바뀐 인터페이스 방향을 전환과 같은 순간에 알린다.
+/// 지원 방향은 Info.plist의 정적 선언(세로)만 쓰고 런타임에 바꾸지 않는다.
+/// iPhone Duo 안쪽 화면은 그 선언과 관계없이 창을 받으며(UIRequiresFullScreen = NO),
+/// 버튼·미리보기·라벨은 그 창 좌표 한 벌로 배치된다(DuoScreenLayout).
+/// 앱 전역 UIView 애니메이션 설정은 건드리지 않는다.
+struct RotationTransitionObserver: UIViewControllerRepresentable {
     let onInterfaceOrientationChange: (UIInterfaceOrientation) -> Void
 
     func makeUIViewController(context: Context) -> Controller {
@@ -174,16 +204,34 @@ struct RotationTransitionGuard: UIViewControllerRepresentable {
 
         override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
             super.viewWillTransition(to: size, with: coordinator)
+            OrientationLog.event("viewWillTransition size=\(size) rotates=\(!coordinator.targetTransform.isIdentity)")
             guard !coordinator.targetTransform.isIdentity else { return }
-            let animationsWereEnabled = UIView.areAnimationsEnabled
-            UIView.setAnimationsEnabled(false)
+            // 시스템 회전 애니메이션은 그대로 두고, 바뀐 방향만 전환과 같은 순간에 알린다.
             coordinator.animate(alongsideTransition: { [weak self] _ in
                 guard let orientation = self?.view.window?.windowScene?.effectiveGeometry.interfaceOrientation,
                       orientation != .unknown else { return }
                 self?.onInterfaceOrientationChange?(orientation)
-            }, completion: { _ in
-                UIView.setAnimationsEnabled(animationsWereEnabled)
+            }, completion: { [weak self] _ in
+                let window = self?.view.window
+                OrientationLog.event("transition done window=\(String(describing: window?.bounds.size)) "
+                                     + "interface=\(window?.windowScene?.effectiveGeometry.interfaceOrientation.rawValue ?? 0)")
             })
         }
+    }
+}
+
+/// 방향·화면 상태 관측용 로그 (DEBUG 빌드만, 릴리스에는 코드 자체가 없음).
+/// 기본 수준(notice)이라 Xcode 콘솔과 아래 명령에 옵션 없이 보인다. 기하·방향·힌지 값만 기록하고 사용자 정보는 없다.
+/// `xcrun simctl spawn booted log stream --style compact --predicate 'subsystem == "QuietShot" AND category == "orientation"'`
+enum OrientationLog {
+    #if DEBUG
+    private static let logger = Logger(subsystem: "QuietShot", category: "orientation")
+    #endif
+
+    static func event(_ message: @autoclosure () -> String) {
+        #if DEBUG
+        let text = message()
+        logger.notice("\(text, privacy: .public)")
+        #endif
     }
 }

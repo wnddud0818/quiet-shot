@@ -43,6 +43,8 @@ private struct CameraContent: View {
     @State private var hardwareBurst = false
     @State private var hardwarePressMode: CameraController.CaptureMode?
     @State private var interfaceOrientation: UIInterfaceOrientation = .unknown
+    /// 실제 UIWindow 크기 (SwiftUI 루트가 방향 보정으로 돌아가 있을 때도 창 기준)
+    @State private var windowSize: CGSize?
 
     // iPhone Duo
     @State private var hingeReading: Bool?
@@ -62,12 +64,21 @@ private struct CameraContent: View {
     /// 셀프 타이머 남은 초 (바깥 화면과 공유)
     private var countdown: Int? { camera.countdown }
 
-    private var hingeClosed: Bool? { hingeReading ?? outerCameraFacesView }
-    private var duoClosed: Bool { hingeClosed == true }
-    private var innerDisplay: Bool {
-        hingeClosed == false || regions.hasDivision || outerPreviewAvailable
-            || (horizontalSizeClass == .regular && verticalSizeClass == .regular)
+    /// 화면 상태는 한 곳(DuoDisplayState)에서만 정한다. 배치·글자 각도가 모두 이 값을 읽어
+    /// 힌지·카메라·영역·창 방향 통지의 도착 순서가 달라도 같은 입력이면 같은 화면이 된다.
+    private var displayState: DuoDisplayState {
+        DuoDisplayState(.init(
+            hingeClosed: hingeReading, outerCameraFacesView: outerCameraFacesView,
+            hasDivision: regions.hasDivision, divisionActive: regions.divisionActive,
+            outerPreviewAvailable: outerPreviewAvailable,
+            regularSizeClasses: horizontalSizeClass == .regular && verticalSizeClass == .regular,
+            windowLandscape: sceneSize.width > sceneSize.height,
+            windowSize: windowSize
+        ))
     }
+    private var hingeClosed: Bool? { displayState.hingeClosed }
+    private var duoClosed: Bool { displayState.closed }
+    private var innerDisplay: Bool { displayState.inner }
     private var landscape: Bool { size.width > size.height }
     private var hardwareShutterEnabled: Bool {
         scenePhase == .active && camera.status == .running && camera.previewSource != nil
@@ -97,14 +108,26 @@ private struct CameraContent: View {
                     outerCameraFacesView = outer
                     camera.updateForwardFacingCameras(ids)
                 },
-                onInterfaceOrientationChange: { interfaceOrientation = $0 }
+                onInterfaceOrientationChange: { interfaceOrientation = $0 },
+                onWindowSizeChange: { windowSize = $0 }
             )
         }
         .background {
-            // 세로 고정을 따르지 않는 안쪽 화면에서도 창이 도는 애니메이션 없이 바로 전환한다.
-            RotationTransitionGuard(onInterfaceOrientationChange: { interfaceOrientation = $0 })
+            // 지원 방향은 Info.plist 정적 선언만 쓴다. 여기서는 창 회전 전환을 관측해 방향만 전달한다.
+            RotationTransitionObserver(onInterfaceOrientationChange: { interfaceOrientation = $0 })
         }
         .modifier(DuoHingeObserver(isClosed: $hingeReading))
+        .onChange(of: displayState, initial: true) { _, state in
+            OrientationLog.event("Current state hinge=\(String(describing: hingeReading)) "
+                                 + "outerCamera=\(String(describing: outerCameraFacesView)) "
+                                 + "division=\(regions.hasDivision)/\(regions.divisionActive) "
+                                 + "window=\(String(describing: windowSize)) swiftUI=\(sceneSize) "
+                                 + "sizeClass=\(String(describing: horizontalSizeClass))/\(String(describing: verticalSizeClass)) "
+                                 + "interface=\(interfaceOrientation.rawValue) "
+                                 + "device=\(orientation.iconRotation) → closed=\(state.closed) inner=\(state.inner) "
+                                 + "posture=\(state.posture) fixed=\(state.fixedControls) "
+                                 + "rotatesGlyphs=\(state.rotatesGlyphs)")
+        }
         .onChange(of: hingeClosed) { _, closed in
             showSettings = false
             showDuoSettings = false
@@ -195,9 +218,7 @@ private struct CameraContent: View {
 
     // MARK: - iPhone Duo 레이아웃
 
-    private var usesFixedControls: Bool {
-        hingeClosed != nil || regions.hasDivision || outerPreviewAvailable
-    }
+    private var usesFixedControls: Bool { displayState.fixedControls }
 
     private var sceneAngle: Double { Self.angle(for: interfaceOrientation) }
 
@@ -211,26 +232,40 @@ private struct CameraContent: View {
     }
 
     private var controlSpace: DuoControlSpace {
-        let fixed = usesFixedControls
-        let posture: DuoControlSpace.Posture
-        if fixed {
-            posture = duoClosed ? .closed : (regions.divisionActive ? .folded : .open)
-        } else {
-            posture = landscape ? .open : .closed
-        }
-        return DuoControlSpace(sceneSize: sceneSize, safeBounds: safeBounds, sceneDegrees: fixed ? sceneAngle : 0,
-                               posture: posture,
+        let state = displayState
+        let fixed = state.fixedControls
+        // 안쪽 화면은 창 좌표 한 벌로 배치한다. 닫힌 바깥 화면만 인터페이스 방향을 반영한다.
+        let degrees = fixed ? DuoScreenLayout.sceneDegrees(closed: state.closed, interfaceDegrees: sceneAngle) : 0
+        return DuoControlSpace(sceneSize: sceneSize, safeBounds: safeBounds, sceneDegrees: degrees,
+                               posture: state.posture,
                                sceneFold: regions.fold?.offsetBy(dx: safeBounds.minX, dy: safeBounds.minY),
                                previous: fixed ? controlAnchor : nil)
     }
 
+    private static let railWidth: CGFloat = 96
+
+    /// 카메라 구멍 영역을 기기 기준 좌표(DuoControlSpace)로 옮긴 것
+    private func fixedRegions(_ space: DuoControlSpace) -> DuoRegions {
+        let inverse = space.fixedToScene.inverted()
+        var fixed = regions
+        fixed.occlusions = regions.occlusions.map {
+            $0.offsetBy(dx: safeBounds.minX, dy: safeBounds.minY).applying(inverse)
+        }
+        return fixed
+    }
+
+    private func screenLayout(_ space: DuoControlSpace) -> DuoScreenLayout {
+        DuoScreenLayout(space: space, portraitAspect: previewAspect(landscape: false), railWidth: Self.railWidth,
+                        occlusion: fixedRegions(space).occlusionInsets(in: space.controls))
+    }
+
     private var runningContent: some View {
         let space = controlSpace
-        let previewPane = space.viewfinder.applying(space.fixedToScene)
-        let previewLandscape = previewPane.width > previewPane.height
+        let layout = screenLayout(space)
+        let previewLandscape = layout.previewLandscape
         return ZStack {
             if usesFixedControls || innerDisplay {
-                duoLayout(space: space, previewLandscape: previewLandscape)
+                duoLayout(space: space, layout: layout, previewLandscape: previewLandscape)
                     .position(x: sceneSize.width / 2 - safeBounds.minX, y: sceneSize.height / 2 - safeBounds.minY)
                     .frame(width: size.width, height: size.height)
             } else if landscape {
@@ -251,75 +286,38 @@ private struct CameraContent: View {
         }
     }
 
-    private func duoLayout(space: DuoControlSpace, previewLandscape: Bool) -> some View {
-        let railWidth: CGFloat = 96
-        let inverse = space.fixedToScene.inverted()
-        var fixedRegions = regions
-        fixedRegions.occlusions = regions.occlusions.map {
-            $0.offsetBy(dx: safeBounds.minX, dy: safeBounds.minY).applying(inverse)
-        }
-        let controls = space.controls
+    private func duoLayout(space: DuoControlSpace, layout: DuoScreenLayout, previewLandscape: Bool) -> some View {
         let bleed = space.controlsBleed
-        let viewfinder = space.viewfinder
-        let occlusion = fixedRegions.occlusionInsets(in: controls)
         // 화면 가장자리에서 버튼이 피해야 하는 거리 (세로 막대·홈 인디케이터 + 카메라 구멍).
         // 배경과 아래쪽 촬영 줄은 화면 끝까지 쓰고, 버튼만 이 여백을 지킨다.
-        let safeArea = EdgeInsets(top: controls.minY - bleed.minY + occlusion.top,
-                                  leading: controls.minX - bleed.minX + occlusion.leading,
-                                  bottom: bleed.maxY - controls.maxY + occlusion.bottom,
-                                  trailing: bleed.maxX - controls.maxX + occlusion.trailing)
-        var image = viewfinder
-        if !space.split {
-            image = CGRect(origin: .zero, size: space.size)
-            if space.sideRail {
-                let aspect = previewAspect(landscape: previewLandscape)
-                let fixedAspect = abs(space.sceneDegrees) == 90 ? 1 / aspect : aspect
-                image.size.width -= FramePreviewMath.trailingPadding(
-                    viewport: image.size, aspect: fixedAspect, railWidth: railWidth,
-                    safeAreaInset: safeArea.trailing
-                )
-            }
-        }
-        let sceneImage = image.applying(space.fixedToScene)
+        let safeArea = layout.safeArea
+        // 미리보기 사각형은 DuoScreenLayout이 창 좌표로 정한다 (테스트와 같은 계산).
+        let preview = layout.preview
+        let columns = layout.style == .columns
         return ZStack(alignment: .topLeading) {
             // UIView의 레이어와 탭 좌표는 시스템 창과 같은 방향으로 둔다.
             previewArea(landscape: previewLandscape, separateControls: true)
-                .frame(width: sceneImage.width, height: sceneImage.height)
-                .position(x: sceneImage.midX, y: sceneImage.midY)
+                .frame(width: preview.width, height: preview.height)
+                .position(x: preview.midX, y: preview.midY)
 
             ZStack(alignment: .topLeading) {
-                if space.split {
-                    Color.clear
-                        .frame(width: viewfinder.width, height: viewfinder.height)
-                        .allowsHitTesting(false)
-                        .overlay(alignment: .top) {
-                            VStack(spacing: 4) {
-                                duoTools
-                                quickControls
-                            }
-                            .padding(.horizontal, 12).padding(.top, 8)
-                            .padding(fixedRegions.occlusionInsets(in: viewfinder))
-                        }
-                        .overlay(alignment: .bottom) {
-                            zoomControl.padding(8).padding(fixedRegions.occlusionInsets(in: viewfinder))
-                        }
-                        .clipped()
-                        .position(x: viewfinder.midX, y: viewfinder.midY)
-                }
+                // 반접힘으로 나뉜 창에서는 도구·빠른 옵션·배율까지 모두 조작 패널에 두어 사진을 덮지 않는다.
                 DuoCaptureControls(
-                    landscape: space.sideRail, railWidth: railWidth, safeArea: safeArea,
-                    tools: Group { if !space.split { duoTools } },
-                    options: Group { if !space.split { quickControls } },
-                    lenses: Group { if !space.split { zoomControl } }, modes: modeSelector,
+                    landscape: space.sideRail, railWidth: Self.railWidth, safeArea: safeArea, columns: columns,
+                    tools: duoTools,
+                    options: quickControls(axis: columns ? .vertical : .horizontal),
+                    lenses: zoomControl, modes: modeSelector,
                     shutter: shutter, gallery: galleryControl, flip: flipControl
                 )
                 .background(alignment: .bottom) {
-                    LinearGradient(colors: [.clear, .black.opacity(0.72)], startPoint: .top, endPoint: .bottom)
-                        .frame(height: space.sideRail ? 96 + safeArea.bottom : 184 + safeArea.bottom)
-                        .allowsHitTesting(false)
+                    if !columns {
+                        LinearGradient(colors: [.clear, .black.opacity(0.72)], startPoint: .top, endPoint: .bottom)
+                            .frame(height: space.sideRail ? 96 + safeArea.bottom : 184 + safeArea.bottom)
+                            .allowsHitTesting(false)
+                    }
                 }
                 .background(alignment: .top) {
-                    if !space.split {
+                    if layout.style == .overlay {
                         LinearGradient(colors: [.black.opacity(0.5), .clear], startPoint: .top, endPoint: .bottom)
                             .frame(height: 140 + safeArea.top).allowsHitTesting(false)
                     }
@@ -366,7 +364,9 @@ private struct CameraContent: View {
         if usesFixedControls { showDuoSettings = true } else { showSettings = true }
     }
 
-    private var quickControls: some View {
+    private var quickControls: some View { quickControls(axis: .horizontal) }
+
+    private func quickControls(axis: Axis) -> some View {
         QuickControls(
             camera: camera,
             aspectRatio: $aspectRatio,
@@ -375,16 +375,25 @@ private struct CameraContent: View {
             saveFormat: $saveFormat,
             iconAngle: iconAngle,
             outerPreview: outerPreviewAvailable ? $outerPreviewEnabled : nil,
+            axis: axis,
             onOpenSettings: openSettings
         )
         .id(camera.captureMode)
     }
 
+    /// 닫힌 바깥 화면은 버튼을 기기에 고정하고 글자만 돌린다.
+    /// 안쪽 화면은 창 좌표 한 벌로 위치·탭·라벨을 정의하므로 글자를 따로 돌리지 않는다.
+    private var rotatesGlyphs: Bool { displayState.rotatesGlyphs }
     /// 미리보기 안의 표시와 고정된 버튼은 서로 다른 좌표계에서 그린다.
     private var previewIconAngle: Angle { .degrees(orientation.iconRotation - sceneAngle) }
+    /// 미리보기 위 초점 표시·카운트다운
+    private var previewGlyphAngle: Angle {
+        if usesFixedControls { return rotatesGlyphs ? previewIconAngle : .zero }
+        return iconAngle
+    }
     private var iconAngle: Angle {
         if usesFixedControls {
-            return .degrees(controlSpace.labelDegrees(for: orientation.iconRotation))
+            return rotatesGlyphs ? .degrees(controlSpace.labelDegrees(for: orientation.iconRotation)) : .zero
         }
         return innerDisplay ? .zero : previewIconAngle
     }
@@ -493,7 +502,7 @@ private struct CameraContent: View {
                     FocusOverlay(
                         point: point,
                         locked: focus.locked,
-                        iconAngle: usesFixedControls ? previewIconAngle : .zero,
+                        iconAngle: usesFixedControls ? previewGlyphAngle : .zero,
                         exposureBias: camera.exposureBias,
                         dimmed: focusDimmed,
                         showSlider: exposureDragStart != nil,
@@ -581,7 +590,7 @@ private struct CameraContent: View {
                 .font(.system(size: 120, weight: .thin, design: .rounded).monospacedDigit())
                 .foregroundStyle(.white)
                 .shadow(color: .black.opacity(0.5), radius: 12)
-                .rotationEffect(usesFixedControls ? previewIconAngle : iconAngle)
+                .rotationEffect(previewGlyphAngle)
                 .contentTransition(.numericText(countsDown: true))
                 .animation(.easeOut(duration: 0.25), value: countdown)
                 .allowsHitTesting(false)

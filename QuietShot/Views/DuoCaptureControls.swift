@@ -7,10 +7,15 @@ import SwiftUI
 /// - 도구 줄(손전등·배지): 안전 영역 안쪽
 /// - 빠른 옵션: 좌우 같은 여백으로 화면 가운데
 /// - 배율·모드·셔터 줄: 화면 전체 폭 (위아래 여백만 적용)
+///
+/// `columns`(넓은 안쪽 화면, DuoScreenLayout.Style.columns)에서는 가운데 미리보기를 비우고
+/// 왼쪽 레일 폭 열에 세로 빠른 옵션, 오른쪽 레일에 전환·셔터·사진/동영상·썸네일을 둔다.
+/// 손전등·배지 줄은 가운데 위, 배율은 가운데 아래에 놓인다.
 struct DuoCaptureControls<Tools: View, Options: View, Lenses: View, Modes: View, Shutter: View, Gallery: View, Flip: View>: View {
     let landscape: Bool
     let railWidth: CGFloat
     var safeArea = EdgeInsets()
+    var columns = false
     let tools: Tools
     let options: Options
     let lenses: Lenses
@@ -20,7 +25,34 @@ struct DuoCaptureControls<Tools: View, Options: View, Lenses: View, Modes: View,
     let flip: Flip
 
     var body: some View {
-        if landscape {
+        if columns {
+            HStack(spacing: 0) {
+                options
+                    .frame(width: railWidth)
+                    .frame(maxHeight: .infinity)
+
+                VStack(spacing: 4) {
+                    tools
+                    Spacer(minLength: 0)
+                    lenses
+                }
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                ZStack {
+                    shutter
+                    VStack(spacing: 8) {
+                        flip
+                        Spacer(minLength: 0)
+                        modes
+                        gallery
+                    }
+                }
+                .frame(width: railWidth)
+            }
+            .padding(.vertical, 10)
+            .padding(safeArea)
+        } else if landscape {
             HStack(spacing: 0) {
                 VStack(spacing: 4) {
                     tools

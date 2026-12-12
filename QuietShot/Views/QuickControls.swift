@@ -11,6 +11,8 @@ struct QuickControls: View {
     let iconAngle: Angle
     /// iPhone Duo 커버(바깥) 화면 미리보기. 펼쳐서 시스템이 표시할 수 있을 때만 값이 있다 (nil → 버튼 숨김)
     var outerPreview: Binding<Bool>? = nil
+    /// 넓은 iPhone Duo 안쪽 화면의 왼쪽 열에서는 세로로 쌓는다.
+    var axis: Axis = .horizontal
     let onOpenSettings: () -> Void
 
     private enum Expanded { case ratio, timer }
@@ -110,12 +112,23 @@ struct QuickControls: View {
         .buttonStyle(PressableStyle())
     }
 
+    @ViewBuilder
     private func optionStrip<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        let row = HStack(spacing: 4, content: content)
-        return ViewThatFits(in: .horizontal) {
-            row.fixedSize(horizontal: true, vertical: false)
-            ScrollView(.horizontal) { row }
-                .fixedSize(horizontal: false, vertical: true)
+        let items = content()
+        if axis == .vertical {
+            let column = VStack(spacing: 4) { items }
+            ViewThatFits(in: .vertical) {
+                column.fixedSize(horizontal: false, vertical: true)
+                ScrollView(.vertical) { column }
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+        } else {
+            let row = HStack(spacing: 4) { items }
+            ViewThatFits(in: .horizontal) {
+                row.fixedSize(horizontal: true, vertical: false)
+                ScrollView(.horizontal) { row }
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
