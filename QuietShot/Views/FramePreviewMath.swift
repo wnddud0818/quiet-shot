@@ -16,6 +16,13 @@ enum FramePreviewMath {
         return Int((normalized / 90).rounded()) % 4
     }
 
+    /// 버퍼를 rotationQuarters만큼 돌려 보여 줄 때 미리보기와 같은 모양이 되려면 버퍼가 가로(4:3)여야 하는지.
+    /// 정사각형 센서의 동적 비율은 버퍼 좌표 기준이다(3:4 → 3024×4032). 90°·270° 회전은 가로세로를 바꾼다.
+    static func prefersLandscapeBuffer(previewLandscape: Bool, rotationQuarters: Int) -> Bool {
+        let swapsAxes = !rotationQuarters.isMultiple(of: 2)
+        return previewLandscape != swapsAxes
+    }
+
     /// 회전 전 레이어 크기. 실제 픽셀에 동일한 배율을 적용하고 중앙에서 자른다.
     static func displaySize(viewSize: CGSize, bufferSize: CGSize, rotationQuarters: Int) -> CGSize {
         guard viewSize.width > 0, viewSize.height > 0, bufferSize.width > 0, bufferSize.height > 0 else {
