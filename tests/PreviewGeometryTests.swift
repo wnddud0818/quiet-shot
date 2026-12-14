@@ -3,6 +3,14 @@ import CoreGraphics
 @main
 enum PreviewGeometryTests {
     static func main() {
+        // 전환 직후 픽셀 배열이 그대로여도 표시 영역이 바뀔 수 있다.
+        let pixels = CGSize(width: 1440, height: 1080)
+        let selfie = CGSize(width: 810, height: 1080)
+        for display in [pixels, .zero, selfie, pixels] {
+            let actual = FramePreviewMath.previewSize(pixels: pixels, presentation: display)
+            precondition(actual == (display == .zero ? pixels : display), "표시 비율 전환 누락: \(actual)")
+        }
+        precondition(FramePreviewMath.previewSize(pixels: pixels, presentation: CGSize(width: 0, height: 1080)) == pixels)
         let sensor = CGPoint(x: 0.8, y: 0.25)
         let buffer = CGSize(width: 400, height: 300)
         let portrait = CGSize(width: 300, height: 400)
@@ -18,7 +26,7 @@ enum PreviewGeometryTests {
         // 정사각형 미리보기에서는 좌우 각 50pt가 잘린다.
         checkProjection(sensor, CGPoint(x: 270, y: 75), CGSize(width: 300, height: 300), buffer, rotation: 0)
 
-        // Duo 바깥 화면의 4:3 셀카: 레이어 자체가 원본 비율을 유지하고 넘치는 부분만 잘린다.
+        // 초점 좌표에 사용하는 중앙 크롭은 회전해도 원본 비율을 유지한다.
         for view in [CGSize(width: 466, height: 621.33), landscape, portrait] {
             for input in [buffer, portrait, CGSize(width: 400, height: 400)] {
                 for turns in 0..<4 {

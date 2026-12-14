@@ -126,7 +126,7 @@ final class CameraController: NSObject, ObservableObject {
     private let processingQueue = DispatchQueue(label: "quietshot.processing", qos: .userInitiated)
 
     private let photoOutput = AVCapturePhotoOutput()
-    private let videoOutput = AVCaptureVideoDataOutput()
+    private var videoOutput = AVCaptureVideoDataOutput()
     private let movieOutput = AVCaptureMovieFileOutput()
     private var microphoneInput: AVCaptureDeviceInput?
     private var movieFormats: [MovieQuality: AVCaptureDevice.Format] = [:]
@@ -152,6 +152,7 @@ final class CameraController: NSObject, ObservableObject {
     private var interfaceIsLandscapeOnQueue = false
     /// videoQueue 전용: 마지막으로 받은 프레임 크기, 지금 엔진, 카메라 전환 후 첫 프레임 대기
     private var lastFrameSize = CGSize.zero
+    private var lastPresentationSize = CGSize.zero
     private var frameEngineOnVideoQueue = true
     private var awaitingFirstFrame = false
     private var activeVideoConnection: AVCaptureConnection?
@@ -505,6 +506,9 @@ final class CameraController: NSObject, ObservableObject {
         }
 
         // 비디오 데이터 출력: 두 엔진 모두 미리보기의 원본, 프레임 엔진에서는 사진의 원본
+        // 빠른 렌즈 전환 시 이전 출력의 설정과 대기 프레임을 새 입력에 재사용하지 않는다.
+        videoOutput.setSampleBufferDelegate(nil, queue: nil)
+        videoOutput = AVCaptureVideoDataOutput()
         guard session.canAddOutput(videoOutput) else {
             session.commitConfiguration()
             publish { $0.status = .unavailable("비디오 출력을 구성할 수 없습니다.") }
@@ -664,6 +668,7 @@ final class CameraController: NSObject, ObservableObject {
         videoQueue.async {
             self.activeVideoConnection = connection
             self.lastFrameSize = .zero
+            self.lastPresentationSize = .zero
             self.frameEngineOnVideoQueue = isFrameEngine
             self.awaitingFirstFrame = true
         }
@@ -1314,13 +1319,18 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
         // 실제로 들어오는 프레임 크기 (미리보기 좌표 변환, 프레임 엔진의 저장 해상도 표시)
         if let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) {
             let size = CGSize(width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer))
-            if size != lastFrameSize {
+            let presentation = CMSampleBufferGetFormatDescription(sampleBuffer).map {
+                CMVideoFormatDescriptionGetPresentationDimensions($0, usePixelAspectRatio: true, useCleanAperture: true)
+            } ?? .zero
+            let preview = FramePreviewMath.previewSize(pixels: size, presentation: presentation)
+            if size != lastFrameSize || preview != lastPresentationSize {
                 lastFrameSize = size
+                lastPresentationSize = preview
                 let isFrameEngine = frameEngineOnVideoQueue
                 let dimensions = CMVideoDimensions(width: Int32(size.width), height: Int32(size.height))
                 publish { controller in
                     guard controller.previewSource?.connection === connection else { return }
-                    controller.previewFrameSize = size
+                    controller.previewFrameSize = preview
                     if isFrameEngine { controller.outputDimensions = dimensions }
                 }
             }
