@@ -11,6 +11,25 @@ enum PreviewGeometryTests {
             precondition(actual == (display == .zero ? pixels : display), "표시 비율 전환 누락: \(actual)")
         }
         precondition(FramePreviewMath.previewSize(pixels: pixels, presentation: CGSize(width: 0, height: 1080)) == pixels)
+
+        // 정사각형 센서의 동적 비율: 회전한 영상이 미리보기와 같은 모양이어야 한다.
+        // iPhone Duo 바깥 화면(세로, 270°)은 4:3 버퍼를 돌려 세로 영상을 만든다. 3:4면 가로 영상이 된다.
+        precondition(FramePreviewMath.prefersLandscapeBuffer(previewLandscape: false, rotationQuarters: 3))
+        precondition(FramePreviewMath.prefersLandscapeBuffer(previewLandscape: false, rotationQuarters: 1))
+        // iPhone 17처럼 세로로 장착된 센서(0°)는 세로 화면에 3:4 버퍼를 그대로 쓴다.
+        precondition(!FramePreviewMath.prefersLandscapeBuffer(previewLandscape: false, rotationQuarters: 0))
+        precondition(!FramePreviewMath.prefersLandscapeBuffer(previewLandscape: false, rotationQuarters: 2))
+        precondition(FramePreviewMath.prefersLandscapeBuffer(previewLandscape: true, rotationQuarters: 0))
+        precondition(!FramePreviewMath.prefersLandscapeBuffer(previewLandscape: true, rotationQuarters: 3))
+        for turns in 0..<4 {
+            for previewLandscape in [false, true] {
+                let landscapeBuffer = FramePreviewMath.prefersLandscapeBuffer(previewLandscape: previewLandscape,
+                                                                              rotationQuarters: turns)
+                let buffer = landscapeBuffer ? CGSize(width: 4032, height: 3024) : CGSize(width: 3024, height: 4032)
+                let shown = turns.isMultiple(of: 2) ? buffer : CGSize(width: buffer.height, height: buffer.width)
+                precondition((shown.width > shown.height) == previewLandscape, "회전한 영상 방향 불일치: \(turns)")
+            }
+        }
         let sensor = CGPoint(x: 0.8, y: 0.25)
         let buffer = CGSize(width: 400, height: 300)
         let portrait = CGSize(width: 300, height: 400)

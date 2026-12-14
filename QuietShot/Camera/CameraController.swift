@@ -150,6 +150,8 @@ final class CameraController: NSObject, ObservableObject {
     private var forwardFacingCameraIDs: [String] = []
     private var controlsDelegateInstalled = false
     private var interfaceIsLandscapeOnQueue = false
+    /// 본 화면 미리보기가 이 커넥션의 버퍼를 몇 번(90°) 돌려 보여 주는지. 정사각형 센서의 출력 비율을 정한다.
+    private var mainPreviewRotationOnQueue: (connection: AVCaptureConnection, quarters: Int)?
     /// videoQueue 전용: 마지막으로 받은 프레임 크기, 지금 엔진, 카메라 전환 후 첫 프레임 대기
     private var lastFrameSize = CGSize.zero
     private var lastPresentationSize = CGSize.zero
@@ -392,6 +394,13 @@ final class CameraController: NSObject, ObservableObject {
         publish { controller in
             guard controller.previewSource?.id == source.id, controller.mainPreviewRotationAngle != angle else { return }
             controller.mainPreviewRotationAngle = angle
+        }
+        let quarters = FramePreviewMath.quarterTurns(angle - source.connectionAngle)
+        sessionQueue.async { [weak self] in
+            guard let self, let device = self.videoInput?.device,
+                  self.videoOutput.connection(with: .video) === source.connection else { return }
+            self.mainPreviewRotationOnQueue = (source.connection, quarters)
+            self.applyDynamicAspectRatio(to: device)
         }
     }
 
@@ -777,21 +786,46 @@ final class CameraController: NSObject, ObservableObject {
         }
     }
 
-    /// 정사각형 센서(iPhone 17·Duo 전면 Center Stage 카메라): 화면 방향과 같은 비율로 출력
-    /// (세로 화면 3:4, 가로 화면 4:3). Apple 예제처럼 구성이 끝난 뒤 별도의 잠금 블록에서 설정합니다.
+    /// 정사각형 센서(iPhone 17·Duo 전면 카메라): 돌려서 보여 준 영상이 미리보기와 같은 모양이 되는 비율로 출력.
+    /// 비율은 버퍼 좌표 기준이다(3:4 → 3024×4032). 세로로 장착된 iPhone 17 센서는 회전 0°라 세로 화면에 3:4,
+    /// iPhone Duo 바깥 화면 카메라처럼 270° 돌려 보여 주는 버퍼는 세로 화면에 4:3이 맞다.
+    /// 3:4로 고정하면 Duo에서는 가로 영상을 세로 미리보기에 맞추게 되어 화면이 늘어나 보였다.
+    /// 회전각은 본 화면 미리보기가 이 커넥션에 대해 알려 준 값만 쓰고, 아직 모르면 포맷 기본 비율을 유지한다.
+    /// Apple 예제처럼 구성이 끝난 뒤 별도의 잠금 블록에서 설정합니다.
     private func applyDynamicAspectRatio(to device: AVCaptureDevice) {
         guard #available(iOS 26.0, *), activeMode == .photo else { return }
         let supported = device.activeFormat.supportedDynamicAspectRatios
-        guard !supported.isEmpty else { return }
-        let landscape = interfaceIsLandscapeOnQueue
+        guard !supported.isEmpty,
+              let rotation = mainPreviewRotationOnQueue,
+              rotation.connection === videoOutput.connection(with: .video) else { return }
+        let landscape = FramePreviewMath.prefersLandscapeBuffer(previewLandscape: interfaceIsLandscapeOnQueue,
+                                                                rotationQuarters: rotation.quarters)
+        OrientationLog.event("dynamicAspectRatio current=\(device.dynamicAspectRatio?.rawValue ?? "-") "
+                             + "turns=\(rotation.quarters) previewLandscape=\(interfaceIsLandscapeOnQueue) "
+                             + "→ \(landscape ? "4x3" : "3x4")")
         if landscape, supported.contains(.ratio4x3), device.dynamicAspectRatio != .ratio4x3 {
             guard (try? device.lockForConfiguration()) != nil else { return }
-            device.setDynamicAspectRatio(.ratio4x3, completionHandler: nil)
+            device.setDynamicAspectRatio(.ratio4x3) { [weak self] _, _ in self?.refreshDiagnostics(for: device) }
             device.unlockForConfiguration()
         } else if !landscape, supported.contains(.ratio3x4), device.dynamicAspectRatio != .ratio3x4 {
             guard (try? device.lockForConfiguration()) != nil else { return }
-            device.setDynamicAspectRatio(.ratio3x4, completionHandler: nil)
+            device.setDynamicAspectRatio(.ratio3x4) { [weak self] _, _ in self?.refreshDiagnostics(for: device) }
             device.unlockForConfiguration()
+        }
+    }
+
+    /// 구성 뒤에 비율이 바뀌면 진단 정보의 "동적 비율" 줄을 다시 채운다 (어느 큐에서 불려도 됨)
+    private func refreshDiagnostics(for device: AVCaptureDevice) {
+        sessionQueue.async { [weak self] in
+            guard let self, self.videoInput?.device === device,
+                  let connection = self.videoOutput.connection(with: .video) else { return }
+            let method = self.activeMode == .video ? "동영상 녹화" : self.activeEngine.title
+            let lines = CameraController.diagnostics(for: device, captureMethod: method,
+                                                     connectionAngle: connection.videoRotationAngle)
+            self.publish { controller in
+                guard controller.previewSource?.connection === connection else { return }
+                controller.diagnostics = lines
+            }
         }
     }
 
