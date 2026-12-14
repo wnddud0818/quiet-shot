@@ -3,6 +3,13 @@ import CoreGraphics
 /// 미리보기 회전·반전·화면 채우기 계산 (순수 함수)
 enum FramePreviewMath {
 
+    // 표시 영역과 픽셀 종횡비를 반영하되 메타데이터가 없으면 실제 버퍼 크기를 쓴다.
+    static func previewSize(pixels: CGSize, presentation: CGSize) -> CGSize {
+        guard presentation.width.isFinite, presentation.height.isFinite,
+              presentation.width > 0, presentation.height > 0 else { return pixels }
+        return presentation
+    }
+
     static func quarterTurns(_ angle: CGFloat) -> Int {
         var normalized = angle.truncatingRemainder(dividingBy: 360)
         if normalized < 0 { normalized += 360 }
