@@ -18,6 +18,19 @@ enum PreviewGeometryTests {
         // 정사각형 미리보기에서는 좌우 각 50pt가 잘린다.
         checkProjection(sensor, CGPoint(x: 270, y: 75), CGSize(width: 300, height: 300), buffer, rotation: 0)
 
+        // Duo 바깥 화면의 4:3 셀카: 레이어 자체가 원본 비율을 유지하고 넘치는 부분만 잘린다.
+        for view in [CGSize(width: 466, height: 621.33), landscape, portrait] {
+            for input in [buffer, portrait, CGSize(width: 400, height: 400)] {
+                for turns in 0..<4 {
+                    let layer = FramePreviewMath.displaySize(viewSize: view, bufferSize: input, rotationQuarters: turns)
+                    precondition(abs(layer.width / input.width - layer.height / input.height) < 0.0001,
+                                 "Nonuniform preview: \(input) → \(layer)")
+                    let visible = turns.isMultiple(of: 2) ? view : CGSize(width: view.height, height: view.width)
+                    precondition(abs(min(layer.width / visible.width, layer.height / visible.height) - 1) < 0.0001)
+                }
+            }
+        }
+
         let wide = CGSize(width: 800, height: 360)
         for viewport in [wide, portrait, landscape] {
             for aspect: CGFloat in [1, 4.0 / 3, 16.0 / 9, 3.0 / 4, 9.0 / 16] {

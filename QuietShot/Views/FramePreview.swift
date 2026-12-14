@@ -21,8 +21,9 @@ final class FramePreviewView: UIView {
     }
     /// 화면에서 좌우 반전 (전면 카메라 셀카 미리보기)
     private let mirrored: Bool
-    /// 들어오는 버퍼 크기 (탭 위치 → 초점 좌표 변환용)
-    var bufferSize: CGSize = .zero
+    var bufferSize: CGSize = .zero {
+        didSet { if oldValue != bufferSize { setNeedsLayout() } }
+    }
     var onRotationChange: ((CGFloat) -> Void)?
 
     init(camera: CameraController, source: CameraController.PreviewSource, mirrored: Bool) {
@@ -32,7 +33,8 @@ final class FramePreviewView: UIView {
         super.init(frame: .zero)
         backgroundColor = .black
         clipsToBounds = true
-        displayLayer.videoGravity = .resizeAspectFill
+        // 레이어가 이미 버퍼 비율이므로 표시 메타데이터로 다시 크롭하지 않는다.
+        displayLayer.videoGravity = .resize
         layer.addSublayer(displayLayer)
     }
 
@@ -44,7 +46,9 @@ final class FramePreviewView: UIView {
         let quarters = FramePreviewMath.quarterTurns(rotationAngle)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        let size = quarters % 2 == 1 ? CGSize(width: bounds.height, height: bounds.width) : bounds.size
+        let size = FramePreviewMath.displaySize(viewSize: bounds.size, bufferSize: bufferSize,
+                                                rotationQuarters: quarters)
+        displayLayer.isHidden = size == .zero
         displayLayer.bounds = CGRect(origin: .zero, size: size)
         displayLayer.position = CGPoint(x: bounds.midX, y: bounds.midY)
         var transform = CATransform3DMakeRotation(CGFloat(quarters) * .pi / 2, 0, 0, 1)
@@ -97,5 +101,7 @@ struct OuterFramePreview: UIViewRepresentable {
         FramePreviewView(camera: camera, source: source, mirrored: source.device.position == .back)
     }
 
-    func updateUIView(_ uiView: FramePreviewView, context: Context) {}
+    func updateUIView(_ uiView: FramePreviewView, context: Context) {
+        uiView.bufferSize = camera.previewFrameSize
+    }
 }

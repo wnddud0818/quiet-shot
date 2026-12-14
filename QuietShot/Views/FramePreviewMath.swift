@@ -9,6 +9,18 @@ enum FramePreviewMath {
         return Int((normalized / 90).rounded()) % 4
     }
 
+    /// 회전 전 레이어 크기. 실제 픽셀에 동일한 배율을 적용하고 중앙에서 자른다.
+    static func displaySize(viewSize: CGSize, bufferSize: CGSize, rotationQuarters: Int) -> CGSize {
+        guard viewSize.width > 0, viewSize.height > 0, bufferSize.width > 0, bufferSize.height > 0 else {
+            return .zero
+        }
+        let layerSize = rotationQuarters % 2 == 1
+            ? CGSize(width: viewSize.height, height: viewSize.width)
+            : viewSize
+        let scale = max(layerSize.width / bufferSize.width, layerSize.height / bufferSize.height)
+        return CGSize(width: bufferSize.width * scale, height: bufferSize.height * scale)
+    }
+
     /// 센서의 정규화된 좌표를 미리보기 좌표로 옮긴다. 탭은 같은 변환의 역행렬을 사용한다.
     static func deviceToViewTransform(viewSize: CGSize,
                                       bufferSize: CGSize,
@@ -18,13 +30,10 @@ enum FramePreviewMath {
         guard viewSize.width > 0, viewSize.height > 0, bufferSize.width > 0, bufferSize.height > 0 else {
             return nil
         }
-        let layerSize = rotationQuarters % 2 == 1
-            ? CGSize(width: viewSize.height, height: viewSize.width)
-            : viewSize
-        let scale = max(layerSize.width / bufferSize.width, layerSize.height / bufferSize.height)
+        let size = displaySize(viewSize: viewSize, bufferSize: bufferSize, rotationQuarters: rotationQuarters)
         return CGAffineTransform(translationX: -0.5, y: -0.5)
             .concatenating(CGAffineTransform(rotationAngle: CGFloat(connectionQuarters) * .pi / 2))
-            .concatenating(CGAffineTransform(scaleX: bufferSize.width * scale, y: bufferSize.height * scale))
+            .concatenating(CGAffineTransform(scaleX: size.width, y: size.height))
             .concatenating(CGAffineTransform(rotationAngle: CGFloat(rotationQuarters) * .pi / 2))
             .concatenating(CGAffineTransform(scaleX: mirrored ? -1 : 1, y: 1))
             .concatenating(CGAffineTransform(translationX: viewSize.width / 2, y: viewSize.height / 2))
