@@ -18,6 +18,8 @@ import SwiftUI
 /// - [TRANSIENT] 회전 중 창 크기는 바뀌었는데 인터페이스 방향 값이 아직 이전인 프레임이 이후 배치를 바꾸지 않는다.
 /// - [COLD]      이미 펼친 채 cold launch(힌지 통지 전/잘못된 최초값/카메라 통지 먼저)와 접었다 편 뒤가
 ///               같은 입력 기하면 같은 화면 상태·배치·글자 각도 (DuoDisplayState 공유).
+/// - [IPAD]      iPad 창(힌지·division 없음, 창 자체가 회전)도 같은 기하 규칙을 따른다. 넓은 창은 안쪽 화면 배치,
+///               Split View처럼 좁은 창은 일반 iPhone 배치.
 @main
 @MainActor
 enum DuoInnerWideLayoutTests {
@@ -46,12 +48,13 @@ enum DuoInnerWideLayoutTests {
             checkColdLaunchMatchesSettled()
             checkColdWideWindowWithoutSwiftUIEvidence()
             checkDisplayStateFallbacks()
+            checkIPadWindows()
         }
         if results.isEmpty {
             print("Duo inner wide layout checks passed")
             return
         }
-        for tag in ["REPRO", "GUARD", "TARGET", "TRANSIENT", "COLD"] {
+        for tag in ["REPRO", "GUARD", "TARGET", "TRANSIENT", "COLD", "IPAD"] {
             let lines = results.filter { $0.tag == tag }
             print("[\(tag)] \(lines.count) failure(s)")
             for line in lines { print("  - \(line.message)") }
@@ -423,6 +426,72 @@ enum DuoInnerWideLayoutTests {
         folded.hasDivision = true
         folded.divisionActive = true
         expect(DuoDisplayState(folded).posture == .folded, tag, "활성 division인데 folded가 아님")
+    }
+
+    // MARK: - iPad
+
+    /// iPad는 힌지·division·Duo 카메라 통지가 없고, 앱이 네 방향을 모두 지원해 창 자체가 돈다.
+    /// 전체 화면(11인치 1180×820, 13인치 1376×1032)과 큰 Split View 창은 넓은 장면이라 안쪽 화면 배치를 쓰고,
+    /// 좁은 Split View·Slide Over 창은 일반 iPhone 배치를 쓴다.
+    @available(macOS 13.0, *)
+    static func checkIPadWindows() {
+        let tag = "IPAD"
+        let bottom = EdgeInsets(top: 0, leading: 0, bottom: 20, trailing: 0)
+        let wide: [(name: String, window: CGSize, regular: Bool)] = [
+            ("11인치 가로", CGSize(width: 1180, height: 820), true),
+            ("11인치 세로", CGSize(width: 820, height: 1180), true),
+            ("13인치 가로", CGSize(width: 1376, height: 1032), true),
+            ("13인치 세로", CGSize(width: 1032, height: 1376), true),
+            ("13인치 반반 Split View", CGSize(width: 678, height: 1032), false),
+        ]
+        for item in wide {
+            var input = DuoDisplayState.Inputs()
+            input.regularSizeClasses = item.regular
+            input.windowLandscape = item.window.width > item.window.height
+            input.windowSize = item.window
+            let state = DuoDisplayState(input)
+            expect(state.fixedControls && innerOpen(state) && state.posture == .open && !state.rotatesGlyphs
+                   && state.hingeClosed == false, tag, "\(item.name) \(item.window): 넓은 창 규칙이 아님 \(state)")
+
+            for aspect in [3.0 / 4, 9.0 / 16, 1] as [CGFloat] {
+                let l = layout(physical: item.window, insets: bottom, degrees: 0, posture: state.posture,
+                               portraitAspect: aspect, previous: nil)
+                let label = "\(item.name) 비율 \(fmt(aspect))"
+                let window = CGRect(origin: .zero, size: l.window)
+                expect(l.space.sceneDegrees == 0 && !l.space.split && l.space.sideRail, tag,
+                       "\(label): 창 좌표·오른쪽 셔터 열이 아님 (degrees \(l.space.sceneDegrees), sideRail \(l.space.sideRail))")
+                expect(window.insetBy(dx: -0.5, dy: -0.5).contains(l.preview), tag,
+                       "\(label): 미리보기 \(describe(l.preview)) 창 밖")
+                let expected = l.screen.previewLandscape ? 1 / aspect : aspect
+                expect(abs(l.preview.width / l.preview.height - expected) < 0.001, tag,
+                       "\(label): 미리보기 비율 \(l.preview.width / l.preview.height) ≠ \(expected)")
+                for (id, frame) in l.controls {
+                    expect(window.insetBy(dx: -0.5, dy: -0.5).contains(frame), tag, "\(label): \(id) \(describe(frame)) 창 밖")
+                }
+                if item.window.width > item.window.height {
+                    expect(l.screen.style == .columns, tag, "\(label): 가로 창인데 style \(l.screen.style)")
+                    for id in ["shutter", "flip", "gallery", "options"] {
+                        if let frame = l.controls[id] {
+                            expect(!overlaps(frame, l.preview), tag, "\(label): \(id) \(describe(frame))가 미리보기와 겹침")
+                        }
+                    }
+                } else {
+                    expect(l.screen.style == .overlay, tag, "\(label): 세로 창은 fallback이어야 함 (\(l.screen.style))")
+                }
+            }
+        }
+
+        // 좁은 창(Split View 1/3·Slide Over, 11인치 반반): 넓은 장면이 아니고 compact → 일반 iPhone 배치
+        let narrow: [CGSize] = [CGSize(width: 375, height: 1180), CGSize(width: 320, height: 820),
+                                CGSize(width: 590, height: 820), CGSize(width: 504, height: 1032)]
+        for window in narrow {
+            var input = DuoDisplayState.Inputs()
+            input.windowSize = window
+            input.windowLandscape = window.width > window.height
+            let state = DuoDisplayState(input)
+            expect(!state.fixedControls && !state.inner && state.hingeClosed == nil && !state.rotatesGlyphs, tag,
+                   "좁은 iPad 창 \(window): 일반 배치가 아님 \(state)")
+        }
     }
 
     /// 예전 `DuoDisplayState.allowsLandscape`(= inner && !closed)를 대신하는 단언.

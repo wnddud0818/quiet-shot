@@ -52,6 +52,11 @@ if [[ "$scheme" == DailyLift ]]; then
         [[ $(val CFBundleShortVersionString "$p") == "$v" && $(val CFBundleVersion "$p") == "$n" ]]
     done
 fi
+if [[ "$scheme" == QuietShot ]]; then
+    for p in "$app/Extensions/QuietShotCapture.appex/Info.plist" "$app/PlugIns/QuietShotControl.appex/Info.plist"; do
+        [[ $(val CFBundleShortVersionString "$p") == "$v" && $(val CFBundleVersion "$p") == "$n" ]]
+    done
+fi
 mkdir "$out/Payload"
 cp -R "$app" "$out/Payload/"
 asset="$scheme-$v-build$n-unsigned.ipa"

@@ -79,6 +79,8 @@ final class CameraController: NSObject, ObservableObject {
     @Published private(set) var burstCount = 0
     @Published private(set) var shutterSuppressionSupported = false
     @Published var toast: String?
+    /// 카메라가 멈춘 이유 (iPad에서 다른 앱과 함께 띄웠는데 멀티태스킹 카메라를 지원하지 않는 기기 등). nil이면 정상
+    @Published private(set) var interruptionMessage: String?
     /// 셀프 타이머 남은 초 (본 화면과 iPhone Duo 바깥 화면이 함께 표시)
     @Published var countdown: Int?
     struct PreviewSource: Identifiable {
@@ -149,6 +151,7 @@ final class CameraController: NSObject, ObservableObject {
     /// iPhone Duo: 지금 앱이 떠 있는 화면 쪽(사용자 쪽)을 향한 카메라들 (DirectionCoordinator 제공)
     private var forwardFacingCameraIDs: [String] = []
     private var controlsDelegateInstalled = false
+    private var didShowDeferNotice = false
     private var interfaceIsLandscapeOnQueue = false
     /// 본 화면 미리보기가 이 커넥션의 버퍼를 몇 번(90°) 돌려 보여 주는지. 정사각형 센서의 출력 비율을 정한다.
     private var mainPreviewRotationOnQueue: (connection: AVCaptureConnection, quarters: Int)?
@@ -216,8 +219,14 @@ final class CameraController: NSObject, ObservableObject {
             }
         )
         notificationTokens.append(
-            center.addObserver(forName: .AVCaptureSessionWasInterrupted, object: session, queue: .main) { [weak self] _ in
+            center.addObserver(forName: .AVCaptureSessionWasInterrupted, object: session, queue: .main) { [weak self] note in
                 self?.stopRecording()
+                self?.interruptionMessage = CameraController.interruptionText(for: note)
+            }
+        )
+        notificationTokens.append(
+            center.addObserver(forName: .AVCaptureSessionInterruptionEnded, object: session, queue: .main) { [weak self] _ in
+                self?.interruptionMessage = nil
             }
         )
         notificationTokens.append(
@@ -455,6 +464,11 @@ final class CameraController: NSObject, ObservableObject {
             refreshMovieMicrophone()
         }
         if !session.isRunning {
+            // iPad의 Split View·Slide Over·Stage Manager·창 모드(와 iPhone Duo 안쪽 화면 Split View)에서도
+            // 카메라가 멈추지 않게 한다. 세션을 시작하기 전에 켜야 한다.
+            if session.isMultitaskingCameraAccessSupported, !session.isMultitaskingCameraAccessEnabled {
+                session.isMultitaskingCameraAccessEnabled = true
+            }
             session.startRunning()
             if let device = videoInput?.device {
                 applyDynamicAspectRatio(to: device)
@@ -462,6 +476,11 @@ final class CameraController: NSObject, ObservableObject {
         }
         publish { $0.status = .running }
         PhotoLibrarySaver.requestAuthorizationIfNeeded()
+        // 잠금 화면 캡처 확장에서 사진 보관함 권한이 없으면 촬영본을 남겨 두었다가 앱에서 저장한다.
+        if PhotoLibrarySaver.defersToApp, !didShowDeferNotice {
+            didShowDeferNotice = true
+            publish { $0.toast = "촬영본은 잠금을 해제하고 QuietShot을 열면 사진 보관함에 저장됩니다." }
+        }
     }
 
     @discardableResult
@@ -1208,6 +1227,22 @@ final class CameraController: NSObject, ObservableObject {
         Int((Double(FormatSelector.area(dimensions)) / 1_000_000).rounded(.down))
     }
 
+    /// 세션 중단 알림 → 화면에 보일 안내 (백그라운드 전환처럼 사용자가 볼 일이 없는 이유는 nil)
+    private static func interruptionText(for notification: Notification) -> String? {
+        guard let value = notification.userInfo?[AVCaptureSessionInterruptionReasonKey] as? Int,
+              let reason = AVCaptureSession.InterruptionReason(rawValue: value) else { return nil }
+        switch reason {
+        case .videoDeviceNotAvailableWithMultipleForegroundApps:
+            return "이 기기는 다른 앱과 함께 화면에 띄운 상태에서 카메라를 쓸 수 없습니다.\nQuietShot을 전체 화면으로 열어 주세요."
+        case .videoDeviceInUseByAnotherClient:
+            return "다른 앱이 카메라를 사용하고 있습니다."
+        case .videoDeviceNotAvailableDueToSystemPressure:
+            return "기기 온도가 높아 카메라를 잠시 멈췄습니다."
+        default:
+            return nil
+        }
+    }
+
     static func normalizedAngle(_ angle: CGFloat) -> CGFloat {
         var result = angle.truncatingRemainder(dividingBy: 360)
         if result < 0 { result += 360 }
@@ -1237,10 +1272,12 @@ extension CameraController: AVCaptureFileOutputRecordingDelegate {
             return
         }
         recordingState = .starting
+        #if !CAPTURE_EXTENSION
         movieBackgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Save movie") { [weak self] in
             self?.stopRecording()
             self?.endMovieBackgroundTask()
         }
+        #endif
         let options = CaptureOptions.current()
         let location = options.saveLocation ? LocationProvider.shared.snapshot().location : nil
         sessionQueue.async {
@@ -1326,10 +1363,12 @@ extension CameraController: AVCaptureFileOutputRecordingDelegate {
     }
 
     private func endMovieBackgroundTask() {
+        #if !CAPTURE_EXTENSION
         if movieBackgroundTask != .invalid {
             UIApplication.shared.endBackgroundTask(movieBackgroundTask)
             movieBackgroundTask = .invalid
         }
+        #endif
     }
 }
 

@@ -19,6 +19,14 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                #if CAPTURE_EXTENSION
+                Section {
+                    Text("잠금 화면에서 바꾼 설정은 이번에만 적용됩니다. 계속 쓰려면 잠금을 해제하고 QuietShot 앱에서 바꿔 주세요. 잠금 화면에서는 촬영 위치를 기록하지 않습니다.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                #endif
+
                 Section {
                     LabeledContent("카메라", value: camera.cameraLabel)
                     if camera.captureMode == .video {
@@ -38,11 +46,13 @@ struct SettingsView: View {
                 if camera.captureMode == .video {
                     Section {
                         MovieOptions(camera: camera)
+                        #if !CAPTURE_EXTENSION
                         if camera.microphonePermissionDenied {
                             Button("마이크 권한 설정 열기") {
                                 if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                             }
                         }
+                        #endif
                     } header: {
                         Text("동영상 녹화")
                     }
@@ -66,6 +76,7 @@ struct SettingsView: View {
                     Text("저장")
                 }
 
+                #if !CAPTURE_EXTENSION
                 Section {
                     Toggle("촬영 위치(GPS) 기록", isOn: $saveLocation)
                     if saveLocation && LocationProvider.shared.isAuthorizationDenied {
@@ -85,6 +96,7 @@ struct SettingsView: View {
                         Text("기종·렌즈, 초점거리(35mm 환산 포함), 조리개, 셔터속도, ISO, 노출 보정, 측광·화이트밸런스, 디지털 줌, 촬영 일시(시간대·1/1000초 포함), 해상도, 색 공간과 Apple 제조사 정보(MakerApple)를 기록합니다. 위치 기록을 켜면 GPS 위도·경도·고도·촬영 방향도 기록됩니다.")
                     }
                 }
+                #endif
 
                 Section {
                     if camera.captureMode == .photo {
@@ -95,8 +107,11 @@ struct SettingsView: View {
                         }
                     }
                     Toggle("격자 표시", isOn: $showGrid)
-                    Toggle("촬영 햅틱 피드백", isOn: $hapticOnCapture)
-                    Toggle("줌 다이얼 햅틱", isOn: $zoomDialHaptics)
+                    // iPad처럼 진동 하드웨어가 없는 기기에서는 숨긴다.
+                    if AppHost.supportsHaptics {
+                        Toggle("촬영 햅틱 피드백", isOn: $hapticOnCapture)
+                        Toggle("줌 다이얼 햅틱", isOn: $zoomDialHaptics)
+                    }
                     if camera.shutterSuppressionSupported {
                         Toggle("항상 프레임 캡처 사용", isOn: $forceFrameEngine)
                             .onChange(of: forceFrameEngine) { _, _ in
@@ -107,9 +122,11 @@ struct SettingsView: View {
                     Text("촬영")
                 } footer: {
                     if camera.captureMode == .video {
-                        Text("빨간 셔터나 볼륨 버튼을 한 번 누르면 녹화를 시작하고 다시 누르면 끝냅니다. 녹화한 동영상은 사진 앱에 저장됩니다.\n줌 다이얼 햅틱은 녹화 중에는 울리지 않습니다.")
+                        Text("빨간 셔터나 볼륨 버튼을 한 번 누르면 녹화를 시작하고 다시 누르면 끝냅니다. 녹화한 동영상은 사진 앱에 저장됩니다."
+                             + (AppHost.supportsHaptics ? "\n줌 다이얼 햅틱은 녹화 중에는 울리지 않습니다." : ""))
                     } else {
-                        Text("셔터: 탭하면 촬영, 길게 누르면 연속 촬영. 볼륨 버튼·카메라 제어 버튼으로도 촬영할 수 있습니다.\n미리보기: 탭하면 초점, 길게 누르면 AE/AF 잠금, 초점 표시 후 위아래로 끌면 노출 조절.\n빠른 옵션(비율·타이머·격자·형식·설정)은 화면 위쪽에 항상 표시됩니다.\n줌: 버튼을 탭하거나 좌우로 끌면 다이얼이 나타납니다. 전면 카메라는 0.8(넓게)·1×(표준)를 지원합니다.\n촬영 햅틱은 조용한 곳에서 진동음이 들릴 수 있어 기본으로 꺼져 있습니다. 줌 다이얼 햅틱은 눈금·렌즈 배율을 지날 때 울리며 기본으로 켜져 있습니다(녹화 중에는 울리지 않음).")
+                        Text("셔터: 탭하면 촬영, 길게 누르면 연속 촬영. 볼륨 버튼·카메라 제어 버튼으로도 촬영할 수 있습니다.\n미리보기: 탭하면 초점, 길게 누르면 AE/AF 잠금, 초점 표시 후 위아래로 끌면 노출 조절.\n빠른 옵션(비율·타이머·격자·형식·설정)은 화면 위쪽에 항상 표시됩니다.\n줌: 버튼을 탭하거나 좌우로 끌면 다이얼이 나타납니다. 전면 카메라는 0.8(넓게)·1×(표준)를 지원합니다."
+                             + (AppHost.supportsHaptics ? "\n촬영 햅틱은 조용한 곳에서 진동음이 들릴 수 있어 기본으로 꺼져 있습니다. 줌 다이얼 햅틱은 눈금·렌즈 배율을 지날 때 울리며 기본으로 켜져 있습니다(녹화 중에는 울리지 않음)." : ""))
                     }
                 }
 

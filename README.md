@@ -3,7 +3,8 @@
 Swift + SwiftUI + AVFoundation으로 만든 **네이티브 iOS 무음 카메라 앱**입니다.
 지역(한국·일본 판매 모델 포함)과 관계없이 셔터음 없이 촬영하고, 기기가 허용하는 **최대 해상도**로 저장합니다.
 
-- 지원: iOS 17 이상 (iOS 18 / 26 / 27 포함), iPhone · **iPhone Duo**(폴더블, iOS 27.1+)
+- 지원: iOS·iPadOS 17 이상 (18 / 26 / 27 포함), iPhone · **iPad** · **iPhone Duo**(폴더블, iOS 27.1+)
+- **카메라 제어 버튼(iPhone 16 이상)으로 바로 실행** — 잠금 화면에서도 (iOS 18+)
 - 외부 라이브러리 없음
 
 ## 무음 원리 — 두 가지 캡처 엔진 (자동 선택)
@@ -76,6 +77,23 @@ Swift + SwiftUI + AVFoundation으로 만든 **네이티브 iOS 무음 카메라 
   (예: 12MP 센서 → 4:3 12MP, 3:2 10MP, 16:9·1:1 9MP / 48MP 사진 파이프라인 → 16:9 36MP)
 - 전면/후면 전환 버튼 회전 애니메이션, 새 사진 썸네일 애니메이션, 민트색 포인트 디자인
 
+**카메라 제어 버튼으로 실행 (iOS 18 이상)**
+- *설정 > 카메라 > 카메라 제어 > 카메라 실행*에서 **QuietShot**을 고르면 카메라 제어 버튼을 눌러 QuietShot이 열립니다.
+  잠금 해제 상태면 앱이 열리고, **잠긴 상태면 잠금 화면 위에 QuietShot 카메라**가 뜹니다(잠금 화면 캡처 확장).
+- 같은 **QuietShot 제어**를 제어 센터·잠금 화면 버튼·동작 버튼(설정 > 동작 버튼 > 제어)에 넣을 수도 있습니다. iPad도 제어 센터에서 쓸 수 있습니다.
+- 잠금 화면에서도 앱과 같은 무음 엔진·최대 해상도·비율·형식으로 찍습니다. 앱의 설정은 앱을 떠날 때 잠금 화면 카메라로 전달되고
+  (`CameraCaptureIntent.appContext`), 잠금 화면에서 바꾼 설정은 그 실행에만 적용됩니다. 잠금 화면에서는 GPS 위치를 기록하지 않습니다.
+- 찍은 사진·동영상은 사진 보관함에 바로 저장됩니다. 사진 보관함 권한을 아직 주지 않았다면 파일로 보관했다가 다음에 QuietShot 앱을 열 때 저장합니다.
+  잠금 화면 카메라에서 썸네일을 누르면 잠금을 해제하고 QuietShot 앱을 엽니다.
+- 카메라 권한은 앱의 권한을 그대로 씁니다. 앱을 한 번 열어 카메라·사진 권한을 허용해 두세요.
+
+**iPad**
+- iPad용 화면으로 실행되며 네 방향 모두 회전합니다. 넓은 창(전체 화면·큰 Split View)에서는 가운데 미리보기, 왼쪽 빠른 옵션, 오른쪽 셔터 열로
+  배치하고(가로), 세로 창에서는 오른쪽 셔터 열을 미리보기 위에 얹습니다. 좁은 Split View·Slide Over 창에서는 iPhone과 같은 배치를 씁니다.
+- Split View·Slide Over·Stage Manager·창 모드에서도 카메라가 멈추지 않도록 멀티태스킹 카메라 접근을 켭니다
+  (`isMultitaskingCameraAccessEnabled`, 지원 기기). 지원하지 않는 기기에서 카메라가 멈추면 미리보기에 이유를 표시합니다.
+- 진동 하드웨어가 없는 iPad에서는 햅틱 설정을 숨깁니다.
+
 **iPhone Duo (폴더블) 전용 화면**
 - **접힌 바깥 화면**에서는 셔터·배율·사진/동영상 선택이 화면 가운데 아래에 있고, 배경과 아래쪽 버튼 줄은 오른쪽 세로 막대(카메라 구멍) 영역까지 화면 전체 폭을 씁니다. 손전등과 해상도 배지만 카메라 구멍을 피해 안전 영역 안에 놓입니다. 바깥 화면과 일반 iPhone은 세로 화면을 유지하고, 버튼은 같은 자리에서 아이콘과 글자만 돌아갑니다.
 - **펼친 안쪽 화면**은 시스템이 주는 넓은 창을 그대로 씁니다(앱 지원 방향은 세로만 선언, `UIRequiresFullScreen = NO`, 런타임에 방향을 바꾸지 않음). 넓은 창에서는 선택한 비율 그대로의 미리보기가 가운데에 놓이고(가로 4:3도 비율을 지킨 채 크기만 줄임), 왼쪽 열에 빠른 옵션(비율·타이머·격자·형식·설정), 오른쪽 열에 전환·셔터·사진/동영상·썸네일이 놓입니다. 손전등·배지는 가운데 위, 배율은 가운데 아래입니다. 양옆 열을 둘 폭이 없으면 미리보기 위에 조작부를 얹는 기존 배치를 씁니다.
@@ -98,15 +116,19 @@ Swift + SwiftUI + AVFoundation으로 만든 **네이티브 iOS 무음 카메라 
 - [최신 릴리즈](https://github.com/wnddud0818/quiet-shot/releases/latest)의 Assets에서 `.ipa` 파일을 받으세요. [이전 릴리즈](https://github.com/wnddud0818/quiet-shot/releases)도 받을 수 있습니다.
 - 서명되지 않은 IPA라 그대로는 설치되지 않습니다. PC/Mac에서 **Sideloadly** 또는 **AltStore**에 IPA를 넣고 본인 Apple ID로 서명해 설치하세요
   (무료 Apple ID는 7일마다 재설치, 유료 개발자 계정은 1년). iPhone에서 *설정 > 개인정보 보호 및 보안 > 개발자 모드*를 켜야 합니다.
+- IPA에는 카메라 제어 버튼 실행용 확장 2개(잠금 화면 캡처 확장·제어 위젯)가 들어 있어, 서명할 때 앱 ID가 3개 필요합니다.
+  무료 Apple ID의 앱 ID 수 제한에 걸리면 서명 도구에서 확장을 빼고 설치할 수 있으며, 이때는 카메라 제어 버튼 실행만 빠지고 나머지 기능은 같습니다.
 - IPA는 Mac에서 직접 빌드한 뒤 GitHub Releases에 업로드합니다. 기존 릴리즈와 Actions 실행 기록은 유지합니다.
 
 ## 빌드 & 설치
 
 1. Mac에서 **Xcode 26 이상**으로 `QuietShot.xcodeproj`를 엽니다. **iPhone Duo 기능은 Xcode 27.1 이상**으로 빌드해야 포함됩니다
    (더 낮은 Xcode에서는 Duo 전용 코드만 빠지고 나머지는 그대로 빌드됩니다).
-2. 타깃 **QuietShot → Signing & Capabilities**
-   - Team: 본인 Apple ID 팀 선택
-   - Bundle Identifier: `com.quietshot.camera` → 본인 고유 값으로 변경 (예: `com.yourname.quietshot`)
+2. 세 타깃 **QuietShot · QuietShotCapture · QuietShotControl**의 **Signing & Capabilities**
+   - Team: 본인 Apple ID 팀 선택 (세 타깃 모두)
+   - Bundle Identifier: `com.wnddud0818.QuietShot` → 본인 고유 값으로 변경 (예: `com.yourname.quietshot`).
+     확장 두 개는 앱 ID 뒤에 붙인 값이어야 합니다: `….Capture`(잠금 화면 캡처 확장), `….Control`(제어 위젯)
+   - 버전·빌드 번호(`MARKETING_VERSION`·`CURRENT_PROJECT_VERSION`)는 프로젝트 수준에 있어 세 타깃이 함께 씁니다.
 3. iPhone을 연결하고 실행 (▶). 카메라는 **실기기에서만** 동작합니다(시뮬레이터 불가).
 4. 처음 실행 시 iPhone에서 *설정 > 개인정보 보호 및 보안 > 개발자 모드*가 필요할 수 있습니다.
 
@@ -122,7 +144,9 @@ GitHub Actions의 **iOS Build**는 수동 실행 전용입니다. 기본 실행�
 
 ```
 QuietShot/
-├─ App/QuietShotApp.swift              앱 진입점
+├─ App/QuietShotApp.swift              앱 진입점 (앱 전용)
+├─ App/LockedCaptureImporter.swift     잠금 화면 캡처 확장이 남긴 촬영본을 사진 보관함으로 옮김 (앱 전용)
+├─ Intents/QuietShotCaptureIntent.swift 카메라 제어 버튼·제어 센터 실행 인텐트 (앱·두 확장 공용)
 ├─ Camera/
 │  ├─ CameraController.swift           세션 구성, 엔진 선택, 무음 캡처 (핵심)
 │  ├─ FormatSelector.swift             최대 해상도 포맷 선택
@@ -135,8 +159,12 @@ QuietShot/
 │  ├─ MetadataBuilder.swift            EXIF/TIFF/GPS 메타데이터
 │  ├─ LocationProvider.swift           GPS 위치·방향
 │  ├─ DeviceOrientationMonitor.swift   아이콘 회전용 기기 방향
+│  ├─ CaptureLaunchSettings.swift      앱 설정 → 잠금 화면 캡처 확장 전달 (appContext)
+│  ├─ AppHost.swift                    앱/캡처 확장, iPhone/iPad 차이
 │  └─ Settings.swift                   설정 키 / 저장 형식 / 비율 / 타이머
 └─ Views/                              SwiftUI 화면 (CameraScreen, ZoomControl, FocusOverlay, QuickControls …)
+QuietShotCapture/                      잠금 화면 캡처 확장 (LockedCameraCapture, iOS 18+). App/ 외 앱 소스를 함께 컴파일(CAPTURE_EXTENSION)
+QuietShotControl/                      제어 위젯 확장 (ControlWidget, iOS 18+). 카메라 제어 버튼·제어 센터·동작 버튼 실행
 ```
 
 ## 참고
