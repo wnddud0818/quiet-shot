@@ -63,10 +63,11 @@ enum PhotoLibrarySaver {
         }, pendingExtension: "mov")
     }
 
-    /// 파일 하나를 그대로 사진 보관함에 추가한다 (잠금 화면 캡처 확장이 남긴 파일 가져오기)
-    static func saveFile(at url: URL, type: PHAssetResourceType, creationDate: Date, completion: @escaping (Error?) -> Void) {
+    /// 잠금 화면 세션의 촬영본을 사진 보관함으로 옮긴다.
+    static func saveFile(at url: URL, type: PHAssetResourceType, creationDate: Date,
+                         options: PHAssetResourceCreationOptions, completion: @escaping (Error?) -> Void) {
         createAsset(location: nil, creationDate: creationDate, completion: completion, addResource: { request in
-            request.addResource(with: type, fileURL: url, options: nil)
+            request.addResource(with: type, fileURL: url, options: options)
         })
     }
 

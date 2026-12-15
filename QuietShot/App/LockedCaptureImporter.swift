@@ -36,26 +36,38 @@ enum LockedCaptureImporter {
     /// 폴더의 사진·동영상을 모두 옮기면 시스템에 폴더를 돌려준다(삭제). 하나라도 실패하면 다음 실행 때 다시 시도한다.
     @available(iOS 18.0, *)
     private static func importContent(at directory: URL) async {
-        let files = (try? FileManager.default.contentsOfDirectory(
+        let complete = await transfer(at: directory) { file, type, date, options in
+            await withCheckedContinuation { continuation in
+                PhotoLibrarySaver.saveFile(at: file, type: type, creationDate: date, options: options) {
+                    continuation.resume(returning: $0)
+                }
+            }
+        }
+        guard complete else { return }
+        try? await LockedCameraCaptureManager.shared.invalidateSessionContent(at: directory)
+    }
+    #endif
+
+    static func transfer(at directory: URL,
+                         save: (URL, PHAssetResourceType, Date, PHAssetResourceCreationOptions) async -> Error?) async -> Bool {
+        guard let files = try? FileManager.default.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: [.creationDateKey], options: [.skipsHiddenFiles]
-        )) ?? []
+        ) else { return false }
         var failed = false
         for file in files.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
             guard let type = resourceType(for: file) else { continue }
             let date = (try? file.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? Date()
-            let error: Error? = await withCheckedContinuation { continuation in
-                PhotoLibrarySaver.saveFile(at: file, type: type, creationDate: date) { continuation.resume(returning: $0) }
-            }
-            if error == nil {
-                try? FileManager.default.removeItem(at: file)
-            } else {
-                failed = true
-            }
+            // PhotoKit이 저장에 성공한 경우에만 원본을 이동한다. 별도 삭제 실패로 인한 중복 저장을 막는다.
+            let options = PHAssetResourceCreationOptions()
+            options.shouldMoveFile = true
+            if await save(file, type, date, options) != nil { failed = true }
         }
-        guard !failed else { return }
-        try? await LockedCameraCaptureManager.shared.invalidateSessionContent(at: directory)
+        // 처리 중 추가된 파일이나 쓰는 중인 숨김 파일이 있으면 세션을 보존한다.
+        guard !failed, let remaining = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else {
+            return false
+        }
+        return remaining.isEmpty
     }
-    #endif
 
     private static func resourceType(for file: URL) -> PHAssetResourceType? {
         switch file.pathExtension.lowercased() {
