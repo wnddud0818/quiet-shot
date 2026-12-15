@@ -2,6 +2,9 @@ name: iOS Build
 
 # Releases are normally built and published locally. Hosted CI is opt-in.
 on:
+  # TEMP: verification build for this branch only; removed before merge.
+  push:
+    branches: [claude/confident-dijkstra-mrisao]
   workflow_dispatch:
     inputs:
       publish_release:
