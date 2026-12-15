@@ -14,4 +14,6 @@ xcrun --sdk macosx swiftc "${controls[@]}" tests/DuoCaptureControlsTests.swift -
 "$out/controls"
 xcrun --sdk macosx swiftc "${controls[@]}" "$views/DuoScreenLayout.swift" "$views/FramePreviewMath.swift" tests/DuoInnerWideLayoutTests.swift -o "$out/layout"
 "$out/layout"
-echo 'QuietShot: 3 host checks passed'
+xcrun --sdk macosx swiftc QuietShot/App/LockedCaptureImporter.swift tests/LockedCaptureImportTests.swift -o "$out/import"
+"$out/import"
+echo 'QuietShot: 4 host checks passed'
