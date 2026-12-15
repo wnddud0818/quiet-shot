@@ -1,4 +1,5 @@
 import AVKit
+import ExtensionKit
 import LockedCameraCapture
 import SwiftUI
 
