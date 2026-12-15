@@ -18,6 +18,7 @@ private struct CameraContent: View {
     @StateObject private var camera = CameraController()
     @StateObject private var orientation = DeviceOrientationMonitor()
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openGallery) private var openGallery
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
@@ -518,6 +519,12 @@ private struct CameraContent: View {
                 }
             }
             .overlay {
+                // 카메라가 멈춘 이유 (iPad에서 다른 앱과 함께 띄웠을 때 등)
+                if let message = camera.interruptionMessage {
+                    interruptionView(message)
+                }
+            }
+            .overlay {
                 // 무음이므로 화면 깜빡임으로 촬영 피드백
                 Color.black.opacity(flashOpacity).allowsHitTesting(false)
             }
@@ -535,7 +542,25 @@ private struct CameraContent: View {
         .clipShape(RoundedRectangle(cornerRadius: landscape ? 18 : 0, style: .continuous))
         .animation(.easeInOut(duration: 0.22), value: aspectRatio)
         .animation(.easeInOut(duration: 0.2), value: camera.isSwitchingCamera)
+        .animation(.easeInOut(duration: 0.2), value: camera.interruptionMessage)
         .onChange(of: camera.captureTick) { _, _ in flashCapture() }
+    }
+
+    private func interruptionView(_ message: String) -> some View {
+        ZStack {
+            Rectangle().fill(.ultraThinMaterial)
+            VStack(spacing: 12) {
+                Image(systemName: "video.slash.fill")
+                    .font(.system(size: 32))
+                Text(message)
+                    .font(.subheadline)
+                    .multilineTextAlignment(.center)
+            }
+            .foregroundStyle(.white)
+            .padding(24)
+            .rotationEffect(previewGlyphAngle)
+        }
+        .transition(.opacity)
     }
 
     private var topOverlay: some View {
@@ -726,10 +751,8 @@ private struct CameraContent: View {
 
     private var thumbnailButton: some View {
         Button {
-            // 사진 앱 열기
-            if let url = URL(string: "photos-redirect://") {
-                UIApplication.shared.open(url)
-            }
+            // 앱: 사진 앱 열기 / 잠금 화면 캡처 확장: 잠금 해제 후 QuietShot 앱 열기
+            openGallery()
         } label: {
             ZStack {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -750,7 +773,7 @@ private struct CameraContent: View {
         }
         .buttonStyle(PressableStyle())
         .disabled(camera.recordingState != .idle)
-        .accessibilityLabel("사진 앱 열기")
+        .accessibilityLabel(AppHost.isCaptureExtension ? "QuietShot 앱 열기" : "사진 앱 열기")
     }
 
     @ViewBuilder
@@ -956,7 +979,9 @@ private struct CameraContent: View {
     // MARK: - Helpers
 
     /// GPS는 카메라가 화면에 떠 있고 위치 기록이 켜져 있을 때만 갱신 (카메라 권한 요청 뒤에 위치 권한 요청)
+    /// 잠금 화면 캡처 확장은 위치를 기록하지 않는다.
     private func updateLocationUpdates() {
+        guard !AppHost.isCaptureExtension else { return }
         LocationProvider.shared.setEnabled(saveLocation && camera.status == .running && scenePhase == .active)
     }
 

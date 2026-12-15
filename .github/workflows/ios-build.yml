@@ -71,12 +71,15 @@ jobs:
           xcodebuild -version
           xcrun swift --version
 
-      - name: Check focus projection and shutter rail layout
+      - name: Check focus projection, shutter rail and wide-window (Duo/iPad) layout
         run: |
           xcrun swiftc QuietShot/Views/FramePreviewMath.swift tests/PreviewGeometryTests.swift -o "$RUNNER_TEMP/check-preview"
           "$RUNNER_TEMP/check-preview"
           xcrun swiftc QuietShot/Views/DuoCaptureControls.swift QuietShot/Views/DuoControlSpace.swift tests/DuoCaptureControlsTests.swift -o "$RUNNER_TEMP/check-controls"
           "$RUNNER_TEMP/check-controls"
+          xcrun swiftc QuietShot/Views/DuoCaptureControls.swift QuietShot/Views/DuoControlSpace.swift QuietShot/Views/DuoScreenLayout.swift \
+            QuietShot/Views/FramePreviewMath.swift tests/DuoInnerWideLayoutTests.swift -o "$RUNNER_TEMP/check-layout"
+          "$RUNNER_TEMP/check-layout"
 
       - name: Archive (unsigned)
         shell: bash
@@ -113,6 +116,14 @@ jobs:
           unzip -tq "build/$IPA"
           /usr/libexec/PlistBuddy -c "Print MinimumOSVersion" "$APP/Info.plist"
           lipo -verify_arch arm64 "$APP/QuietShot"
+          # 카메라 제어 버튼 실행용 확장 두 개가 들어 있고 앱과 같은 버전·빌드 번호인지
+          for EXT in "$APP/Extensions/QuietShotCapture.appex" "$APP/PlugIns/QuietShotControl.appex"; do
+            test -d "$EXT"
+            test "$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$EXT/Info.plist")" = "$VERSION"
+            test "$(/usr/libexec/PlistBuddy -c "Print CFBundleVersion" "$EXT/Info.plist")" = "$BUILD"
+          done
+          /usr/libexec/PlistBuddy -c "Print EXAppExtensionAttributes:EXExtensionPointIdentifier" "$APP/Extensions/QuietShotCapture.appex/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print UIDeviceFamily" "$APP/Info.plist"
           {
             echo "version=$VERSION"
             echo "build=$BUILD"

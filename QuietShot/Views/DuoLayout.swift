@@ -95,6 +95,7 @@ struct DuoRegions: Equatable {
 }
 
 /// 펼쳐서 촬영할 때 바깥 화면에 실시간 미리보기 (찍히는 사람이 자기 모습을 볼 수 있게)
+/// 앱 장면에서만 쓴다. 잠금 화면 캡처 확장에서는 켜지 않는다(버튼도 숨겨짐).
 struct OuterDisplayAccessory: ViewModifier {
     @ObservedObject var camera: CameraController
     @Binding var isEnabled: Bool
@@ -102,7 +103,7 @@ struct OuterDisplayAccessory: ViewModifier {
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        #if canImport(AVKit.AVCaptureDeviceDirectionCoordinator)
+        #if canImport(AVKit.AVCaptureDeviceDirectionCoordinator) && !CAPTURE_EXTENSION
         if #available(iOS 27.1, *) {
             content.sceneAccessory {
                 CameraCaptureAccessory(isEnabled: $isEnabled) {

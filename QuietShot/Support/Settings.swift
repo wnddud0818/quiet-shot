@@ -168,7 +168,8 @@ struct CaptureOptions {
         return CaptureOptions(
             saveFormat: format,
             mirrorFrontCamera: defaults.bool(forKey: SettingsKey.mirrorFrontCamera),
-            saveLocation: defaults.object(forKey: SettingsKey.saveLocation) as? Bool ?? true,
+            // 잠금 화면 캡처 확장은 위치를 기록하지 않는다.
+            saveLocation: !AppHost.isCaptureExtension && (defaults.object(forKey: SettingsKey.saveLocation) as? Bool ?? true),
             aspectRatio: AspectRatioOption(rawValue: defaults.string(forKey: SettingsKey.aspectRatio) ?? "") ?? .fourThree
         )
     }

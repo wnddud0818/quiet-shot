@@ -29,6 +29,8 @@ struct DuoDisplayState: Equatable {
 
     /// 가로·세로 두 축이 모두 이 폭 이상인 창은 iPhone 한 화면(일반 iPhone 가로 874×402, Duo 바깥 678×466)에는
     /// 나올 수 없는 넓은 장면이다. 기종 식별이 아니라 지금 받은 창의 기하로 판단한다.
+    /// iPad 전체 화면·큰 Split View 창(예: 1180×820, 678×1032)도 여기에 해당해 안쪽 화면과 같은 넓은 배치를 쓰고,
+    /// 좁은 Split View·Slide Over 창은 일반 iPhone 배치를 쓴다 (tests/DuoInnerWideLayoutTests.swift [IPAD]).
     static let minimumWideSceneSide: CGFloat = 600
 
     /// 두 축 모두 넓은 창인지 (방향과 무관: 951×669와 회전 중 669×951 모두 해당)

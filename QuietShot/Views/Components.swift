@@ -128,6 +128,7 @@ struct PermissionView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
+            #if !CAPTURE_EXTENSION
             Button("설정 열기") {
                 if let url = URL(string: UIApplication.openSettingsURLString) {
                     UIApplication.shared.open(url)
@@ -136,6 +137,7 @@ struct PermissionView: View {
             .buttonStyle(.borderedProminent)
             .tint(Theme.accent)
             .foregroundStyle(Theme.midnight)
+            #endif
         }
         .padding(32)
         .foregroundStyle(.white)
