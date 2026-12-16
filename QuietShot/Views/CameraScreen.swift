@@ -310,19 +310,6 @@ private struct CameraContent: View {
                     lenses: zoomControl, modes: modeSelector,
                     shutter: shutter, gallery: galleryControl, flip: flipControl
                 )
-                .background(alignment: .bottom) {
-                    if !columns {
-                        LinearGradient(colors: [.clear, Theme.midnight.opacity(0.82)], startPoint: .top, endPoint: .bottom)
-                            .frame(height: space.sideRail ? 96 + safeArea.bottom : 184 + safeArea.bottom)
-                            .allowsHitTesting(false)
-                    }
-                }
-                .background(alignment: .top) {
-                    if layout.style == .overlay {
-                        LinearGradient(colors: [Theme.midnight.opacity(0.68), .clear], startPoint: .top, endPoint: .bottom)
-                            .frame(height: 140 + safeArea.top).allowsHitTesting(false)
-                    }
-                }
                 .frame(width: bleed.width, height: bleed.height)
                 .clipped()
                 .position(x: bleed.midX, y: bleed.midY)
