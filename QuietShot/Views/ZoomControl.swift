@@ -39,7 +39,6 @@ struct ZoomControl: View {
                     iconAngle: iconAngle,
                     pointsPerDoubling: pointsPerDoubling
                 )
-                .frame(height: 78)
                 .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
             }
             presetRow
@@ -51,7 +50,7 @@ struct ZoomControl: View {
     private var presetRow: some View {
         let presets = configuration.presets
         if presets.count > 1 || maxDisplay > minDisplay + 0.01 {
-            HStack(spacing: 6) {
+            HStack(spacing: 2) {
                 if presets.isEmpty {
                     chip(title: ZoomPreset.format(displayZoom) + "×", selected: true)
                 } else {
@@ -92,12 +91,20 @@ struct ZoomControl: View {
 
     private func chip(title: String, selected: Bool) -> some View {
         Text(title)
-            .font(.system(size: selected ? 13 : 12, weight: .bold, design: .rounded).monospacedDigit())
+            .font(.system(size: 12, weight: .bold, design: .rounded).monospacedDigit())
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
             .foregroundStyle(selected ? Theme.accent : Color.white)
-            .frame(width: selected ? 42 : 34, height: selected ? 42 : 34)
-            .background(Circle().fill(Color.white.opacity(selected ? 0.16 : 0.08)))
+            .padding(.horizontal, 3)
+            // 슬롯 크기를 고정해 선택이 바뀌어도 배지 중심이 움직이지 않는다. 강조는 배경 원만 바뀐다.
+            .frame(width: 42, height: 42)
+            .background(
+                Circle()
+                    .fill(Color.white.opacity(selected ? 0.16 : 0.08))
+                    .scaleEffect(selected ? 1 : 34.0 / 42.0)
+                    .animation(.easeOut(duration: 0.18), value: selected)
+            )
             .rotationEffect(iconAngle)
-            .animation(.spring(response: 0.3, dampingFraction: 0.8), value: selected)
     }
 
     private var dialDrag: some Gesture {
@@ -161,19 +168,31 @@ struct ZoomDial: View {
     let iconAngle: Angle
     let pointsPerDoubling: CGFloat
 
+    private let badgeSize = CGSize(width: 56, height: 24)
+    private let rulerHeight: CGFloat = 51
+
+    /// 회전한 배율 캡슐이 차지하는 세로 공간 (0°: 24, ±90°: 56)
+    private var badgeSlotHeight: CGFloat {
+        badgeSize.height + (badgeSize.width - badgeSize.height) * CGFloat(abs(sin(iconAngle.radians)))
+    }
+
+    /// 전체 높이: 세로 24 + 3 + 51 = 78, 가로 56 + 3 + 51 = 110
     var body: some View {
-        VStack(spacing: 4) {
-            // 현재 배율 (마스크 밖에 두어 잘리지 않게)
+        VStack(spacing: 3) {
+            // 현재 배율 (마스크 밖에 두어 잘리지 않게). 캡슐과 글자를 함께 돌린다.
             Text(ZoomPreset.format(value) + "×")
                 .font(.system(size: 14, weight: .bold, design: .rounded).monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
                 .foregroundStyle(Theme.accent)
-                .rotationEffect(iconAngle)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 3)
+                .padding(.horizontal, 6)
+                .frame(width: badgeSize.width, height: badgeSize.height)
                 .background(Capsule().fill(Theme.glass))
-                .fixedSize()
+                .rotationEffect(iconAngle)
+                .frame(height: badgeSlotHeight)
 
             ruler
+                .frame(height: rulerHeight)
                 .mask(
                     LinearGradient(
                         stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.16),

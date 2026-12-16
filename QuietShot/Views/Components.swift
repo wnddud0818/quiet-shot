@@ -1,11 +1,11 @@
 import SwiftUI
 import UIKit
 
-/// QuietShot 고유 스타일 (심야 남보라와 달빛 노랑)
+/// 검정 배경과 달빛 노랑 강조색
 enum Theme {
     static let accent = Color("AccentColor")
-    static let midnight = Color(red: 0.09, green: 0.08, blue: 0.19)
-    static let chip = Color(red: 0.24, green: 0.22, blue: 0.39).opacity(0.88)
+    static let midnight = Color.black
+    static let chip = Color(white: 0.16).opacity(0.88)
     static let glass = midnight.opacity(0.82)
 }
 
