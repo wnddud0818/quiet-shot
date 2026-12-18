@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "snapshotDate": "2026-12-18",
+  "project": "quiet-shot",
+  "platform": "IOS",
+  "identity": {
+    "name": "QuietShot - 무음 카메라",
+    "bundleId": "com.wnddud0818.QuietShot",
+    "sku": "QUIETSHOT-IOS-001",
+    "primaryLocale": "ko"
+  },
+  "snapshot": {
+    "appStoreVersion": "1.0",
+    "state": "PREPARE_FOR_SUBMISSION",
+    "localMarketingVersion": "1.0.2",
+    "betaAppLocalizationCount": 0
+  },
+  "locale": "ko",
+  "draft": {
+    "primaryCategory": "PHOTO_AND_VIDEO",
+    "appInfoLocalization": {
+      "subtitle": "사진과 동영상의 위치·소리 설정",
+      "privacyPolicyUrl": "https://apps.wnddud.org/quietshot/privacy/"
+    },
+    "appStoreVersionLocalization": {
+      "description": "촬영 전에 위치 기록과 마이크 설정을 확인하고 사진이나 동영상을 촬영하세요. 지원 기기에서는 카메라 제어 버튼으로 빠르게 시작할 수 있습니다.\n\n• 기기와 촬영 환경에 맞춰 사진 촬영 방식 선택\n• 촬영 위치 기록을 끄거나 켜기\n• 동영상 마이크 설정과 사진 보관함 저장\n\n위치 기록과 마이크 설정은 기본으로 켜져 있으며 실제 기록에는 권한이 필요합니다. 셔터음과 해상도는 기기 및 지역에 따라 달라질 수 있습니다. 촬영 대상의 동의를 받고 현지 법규를 지켜 주세요.",
+      "promotionalText": "촬영 위치를 남길지, 동영상에 소리를 담을지 직접 선택하세요. 촬영한 사진과 영상은 사진 보관함에서 확인할 수 있습니다.",
+      "keywords": "사진촬영,동영상녹화,위치기록,마이크,촬영정보,잠금화면"
+    },
+    "betaAppLocalization": {
+      "description": "사진과 동영상을 촬영하고 위치·마이크 설정을 관리하는 카메라입니다. 실기기에서 권한에 따른 저장 결과와 잠금 화면 촬영 흐름을 확인해 주세요.",
+      "feedbackEmail": "support@wnddud.org"
+    },
+    "betaBuildLocalization": {
+      "whatsNew": "① 본인 소유 사물을 촬영하고 사진 앱에서 저장 결과를 확인하세요. ② 위치를 거절한 상태에서도 촬영해 보세요. ③ 마이크를 끄고 짧게 녹화해 소리가 없는지 확인하세요. 지원 기기는 잠금 화면에서 촬영한 뒤 잠금 해제 후 저장 여부도 알려 주세요."
+    },
+    "betaAppReviewDetail": {
+      "notes": "Test on a physical device with a non-personal subject. Allow camera and photo additions. Location and microphone are optional. Compare a video with the microphone disabled. For stills the app uses the supported photo capture path or extracts a frame from the video stream. Resolution and shutter behavior vary. Check lock-screen capture on supported devices."
+    },
+    "appStoreReviewDetail": {
+      "notes": "Test on a physical device with a non-personal subject. Allow camera and photo additions. Location and microphone are optional. Compare a video with the microphone disabled. For stills the app uses the supported photo capture path or extracts a frame from the video stream. Resolution and shutter behavior vary. Check lock-screen capture on supported devices."
+    },
+    "extras": {}
+  },
+  "assets": {
+    "iphone": [
+      "store/ko-KR/iphone-6.9/01-QuietShot.jpg",
+      "store/ko-KR/iphone-6.9/02-QuietShot.jpg",
+      "store/ko-KR/iphone-6.9/03-QuietShot.jpg"
+    ],
+    "missing": [
+      "ipad13"
+    ]
+  },
+  "manualReview": {
+    "supportUrl": null,
+    "copyright": null,
+    "reviewContact": null,
+    "demoAccountRequired": null,
+    "price": null,
+    "territories": null,
+    "excludedTerritories": [],
+    "contentRights": null,
+    "ageRating": null,
+    "privacyAnswers": null,
+    "exportCompliance": null,
+    "build": null,
+    "specificChecks": "촬영 위치·방향과 주변 음성 포함 가능. 카메라·사진 추가·마이크·위치 권한 및 촬영 표시 검증. 영상 프레임 저장 방식, 지역별 셔터음 규정, 제품명과 실제 동작 일치 여부를 제출 전 검토."
+  },
+  "instructions": "APP_STORE_CONNECT.md"
+}
