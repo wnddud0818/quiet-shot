@@ -65,6 +65,7 @@
 			membershipExceptions = (
 				App/LockedCaptureImporter.swift,
 				App/QuietShotApp.swift,
+				PrivacyInfo.xcprivacy,
 			);
 			target = 5A1C00020000000000000010 /* QuietShotCapture */;
 		};

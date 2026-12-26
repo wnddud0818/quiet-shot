@@ -34,7 +34,7 @@ struct SettingsView: View {
                     } else {
                         LabeledContent("저장 해상도", value: camera.resolutionText(for: aspectRatio))
                         LabeledContent("캡처 방식", value: camera.engine.title)
-                        LabeledContent("셔터음", value: "없음 (무음)")
+                        LabeledContent("셔터음", value: "기기 및 촬영 방식에 따라 다름")
                         Text(engineExplanation)
                             .font(.footnote)
                             .foregroundStyle(.secondary)
@@ -130,6 +130,12 @@ struct SettingsView: View {
                     }
                 }
 
+                #if !CAPTURE_EXTENSION
+                Section("정보") {
+                    Link("개인정보처리방침", destination: URL(string: "https://apps.wnddud.org/quietshot/privacy/")!)
+                }
+                #endif
+
                 Section {
                     ForEach(camera.diagnostics, id: \.self) { line in
                         Text(line)
@@ -164,12 +170,12 @@ struct SettingsView: View {
     private var engineExplanation: String {
         switch camera.engine {
         case .photoPipeline:
-            return "이 기기는 iOS의 셔터음 억제 기능이 허용되어, 정식 사진 처리(Deep Fusion·Smart HDR)를 거친 센서 최대 해상도 사진을 무음으로 촬영합니다."
+            return "이 기기는 iOS가 지원하는 셔터음 억제 기능을 사용합니다. 사진 해상도는 렌즈와 촬영 환경에 따라 달라집니다."
         case .videoFrame:
             if camera.shutterSuppressionSupported {
-                return "설정에 따라 카메라 영상 스트림의 프레임을 그대로 저장합니다. 사진 촬영 API를 쓰지 않으므로 셔터음이 원천적으로 발생하지 않습니다."
+                return "현재 설정에 따라 카메라 영상의 한 프레임을 사진으로 저장합니다."
             }
-            return "이 기기는 시스템 셔터음이 강제되는 기기(한국·일본 판매 모델 등)이거나 iOS 17이므로, 카메라 영상 스트림의 프레임을 그대로 저장합니다. 사진 촬영 API를 쓰지 않아 지역과 관계없이 셔터음이 발생하지 않으며, 기기가 영상 스트림으로 제공하는 최대 해상도로 저장됩니다. 24MP·48MP는 사진 촬영 API로만 만들 수 있어 이 기기에서는 셔터음 없이 저장할 수 없습니다(아래 진단 정보에서 두 최대 해상도를 확인할 수 있습니다)."
+            return "현재 카메라 영상의 한 프레임을 사진으로 저장합니다. 해상도는 기기가 제공하는 영상 규격에 따라 달라집니다."
         }
     }
 }
